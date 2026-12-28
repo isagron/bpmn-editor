@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  id="Definitions_ParallelFulfillment"
+  targetNamespace="http://bpmn.io/schema/bpmn">
+
+  <bpmn:process id="parallelFulfillment" name="Parallel Fulfillment" isExecutable="true">
+    <bpmn:startEvent id="startFulfill" name="Start Fulfillment">
+      <bpmn:outgoing>flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:parallelGateway id="forkGw" name="Fork">
+      <bpmn:incoming>flow_1</bpmn:incoming>
+      <bpmn:outgoing>flow_2</bpmn:outgoing>
+      <bpmn:outgoing>flow_3</bpmn:outgoing>
+    </bpmn:parallelGateway>
+
+    <bpmn:serviceTask id="reserveInventory" name="Reserve Inventory">
+      <bpmn:incoming>flow_2</bpmn:incoming>
+      <bpmn:outgoing>flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="chargePayment" name="Charge Payment">
+      <bpmn:incoming>flow_3</bpmn:incoming>
+      <bpmn:outgoing>flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:parallelGateway id="joinGw" name="Join">
+      <bpmn:incoming>flow_4</bpmn:incoming>
+      <bpmn:incoming>flow_5</bpmn:incoming>
+      <bpmn:outgoing>flow_6</bpmn:outgoing>
+    </bpmn:parallelGateway>
+
+    <bpmn:endEvent id="endFulfill" name="Fulfilled">
+      <bpmn:incoming>flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="flow_1" sourceRef="startFulfill" targetRef="forkGw" />
+    <bpmn:sequenceFlow id="flow_2" sourceRef="forkGw" targetRef="reserveInventory" />
+    <bpmn:sequenceFlow id="flow_3" sourceRef="forkGw" targetRef="chargePayment" />
+    <bpmn:sequenceFlow id="flow_4" sourceRef="reserveInventory" targetRef="joinGw" />
+    <bpmn:sequenceFlow id="flow_5" sourceRef="chargePayment" targetRef="joinGw" />
+    <bpmn:sequenceFlow id="flow_6" sourceRef="joinGw" targetRef="endFulfill" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_parallelFulfillment">
+    <bpmndi:BPMNPlane id="BPMNPlane_parallelFulfillment" bpmnElement="parallelFulfillment">
+      <bpmndi:BPMNShape id="startFulfill_di" bpmnElement="startFulfill">
+        <dc:Bounds x="100" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="forkGw_di" bpmnElement="forkGw">
+        <dc:Bounds x="200" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reserveInventory_di" bpmnElement="reserveInventory">
+        <dc:Bounds x="320" y="80" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="chargePayment_di" bpmnElement="chargePayment">
+        <dc:Bounds x="320" y="240" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="joinGw_di" bpmnElement="joinGw">
+        <dc:Bounds x="510" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endFulfill_di" bpmnElement="endFulfill">
+        <dc:Bounds x="630" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow_1_di" bpmnElement="flow_1">
+        <di:waypoint x="136" y="200" />
+        <di:waypoint x="200" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_2_di" bpmnElement="flow_2">
+        <di:waypoint x="225" y="175" />
+        <di:waypoint x="225" y="120" />
+        <di:waypoint x="320" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_3_di" bpmnElement="flow_3">
+        <di:waypoint x="225" y="225" />
+        <di:waypoint x="225" y="280" />
+        <di:waypoint x="320" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_4_di" bpmnElement="flow_4">
+        <di:waypoint x="440" y="120" />
+        <di:waypoint x="535" y="120" />
+        <di:waypoint x="535" y="175" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_5_di" bpmnElement="flow_5">
+        <di:waypoint x="440" y="280" />
+        <di:waypoint x="535" y="280" />
+        <di:waypoint x="535" y="225" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_6_di" bpmnElement="flow_6">
+        <di:waypoint x="560" y="200" />
+        <di:waypoint x="630" y="200" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

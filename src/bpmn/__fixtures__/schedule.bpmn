@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  id="Definitions_Schedule"
+  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="scheduleProcess" name="Schedule Process" isExecutable="true">
+    <bpmn:startEvent id="startSchedule" name="Request approved">
+      <bpmn:outgoing>flow_to_schedule</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:intermediateCatchEvent id="waitUntilYearEnd" name="Wait for year end">
+      <bpmn:incoming>flow_to_schedule</bpmn:incoming>
+      <bpmn:outgoing>flow_to_end</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerEventDefinition_2">
+        <bpmn:timeDate xsi:type="bpmn:tFormalExpression">2026-12-31T09:00:00+01:00</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:endEvent id="endSchedule" name="Released">
+      <bpmn:incoming>flow_to_end</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="flow_to_schedule" sourceRef="startSchedule" targetRef="waitUntilYearEnd" />
+    <bpmn:sequenceFlow id="flow_to_end" sourceRef="waitUntilYearEnd" targetRef="endSchedule" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_scheduleProcess">
+    <bpmndi:BPMNPlane id="BPMNPlane_scheduleProcess" bpmnElement="scheduleProcess">
+      <bpmndi:BPMNShape id="startSchedule_di" bpmnElement="startSchedule">
+        <dc:Bounds x="120" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="waitUntilYearEnd_di" bpmnElement="waitUntilYearEnd">
+        <dc:Bounds x="300" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endSchedule_di" bpmnElement="endSchedule">
+        <dc:Bounds x="460" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow_to_schedule_di" bpmnElement="flow_to_schedule">
+        <di:waypoint x="156" y="220" />
+        <di:waypoint x="300" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_to_end_di" bpmnElement="flow_to_end">
+        <di:waypoint x="336" y="220" />
+        <di:waypoint x="460" y="220" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

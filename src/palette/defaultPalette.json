@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "categories": [
+    {
+      "id": "inputs",
+      "label": "Inputs",
+      "icon": "UserRound",
+      "color": "node-service",
+      "children": []
+    },
+    {
+      "id": "events",
+      "label": "Events",
+      "icon": "Play",
+      "color": "node-start",
+      "children": [
+        { "id": "start", "label": "Start", "bpmnType": "bpmn:StartEvent", "icon": "Play" },
+        { "id": "end", "label": "End", "bpmnType": "bpmn:EndEvent", "icon": "Flag", "color": "node-end" },
+        { "id": "timer", "label": "Timer", "bpmnType": "bpmn:IntermediateCatchEvent", "eventDefinition": "timer", "icon": "Timer", "color": "node-catch" },
+        { "id": "schedule", "label": "Schedule", "bpmnType": "bpmn:IntermediateCatchEvent", "eventDefinition": "schedule", "icon": "CalendarClock", "color": "node-catch" },
+        { "id": "message", "label": "Message", "bpmnType": "bpmn:IntermediateCatchEvent", "eventDefinition": "message", "icon": "Mail", "color": "node-catch" }
+      ]
+    },
+    {
+      "id": "flow-control",
+      "label": "Flow Control",
+      "icon": "GitBranch",
+      "color": "node-decision",
+      "children": [
+        { "id": "decision", "label": "Decision", "bpmnType": "bpmn:ExclusiveGateway", "icon": "GitBranch" },
+        { "id": "parallel", "label": "Parallel", "bpmnType": "bpmn:ParallelGateway", "icon": "GitFork", "color": "node-parallel" },
+        { "id": "multi-router", "label": "Multi Router", "bpmnType": "bpmn:InclusiveGateway", "icon": "Split", "color": "node-router" }
+      ]
+    },
+    {
+      "id": "actions",
+      "label": "Actions",
+      "icon": "Zap",
+      "color": "node-service",
+      "children": [
+        {
+          "id": "action-service-task",
+          "label": "Service Task",
+          "bpmnType": "bpmn:ServiceTask",
+          "icon": "Cog",
+          "defaultName": "Service Task"
+        },
+        {
+          "id": "action-nested-workflow",
+          "label": "Nested Workflow",
+          "bpmnType": "bpmn:CallActivity",
+          "icon": "Workflow",
+          "defaultName": "Nested Workflow"
+        },
+        {
+          "id": "action-inline-sub-process",
+          "label": "Inline Sub-Process",
+          "bpmnType": "bpmn:SubProcess",
+          "icon": "Layers",
+          "defaultName": "Sub-Process"
+        }
+      ]
+    }
+  ]
+}

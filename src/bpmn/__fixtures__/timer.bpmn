@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  id="Definitions_Timer"
+  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="timerProcess" name="Timer Process" isExecutable="true">
+    <bpmn:startEvent id="startWait" name="Order placed">
+      <bpmn:outgoing>flow_to_timer</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:intermediateCatchEvent id="waitFiveMinutes" name="Cool-down">
+      <bpmn:incoming>flow_to_timer</bpmn:incoming>
+      <bpmn:outgoing>flow_to_end</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerEventDefinition_1">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT5M</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:endEvent id="endWait" name="Done">
+      <bpmn:incoming>flow_to_end</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="flow_to_timer" sourceRef="startWait" targetRef="waitFiveMinutes" />
+    <bpmn:sequenceFlow id="flow_to_end" sourceRef="waitFiveMinutes" targetRef="endWait" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_timerProcess">
+    <bpmndi:BPMNPlane id="BPMNPlane_timerProcess" bpmnElement="timerProcess">
+      <bpmndi:BPMNShape id="startWait_di" bpmnElement="startWait">
+        <dc:Bounds x="120" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="waitFiveMinutes_di" bpmnElement="waitFiveMinutes">
+        <dc:Bounds x="300" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endWait_di" bpmnElement="endWait">
+        <dc:Bounds x="460" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow_to_timer_di" bpmnElement="flow_to_timer">
+        <di:waypoint x="156" y="220" />
+        <di:waypoint x="300" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_to_end_di" bpmnElement="flow_to_end">
+        <di:waypoint x="336" y="220" />
+        <di:waypoint x="460" y="220" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

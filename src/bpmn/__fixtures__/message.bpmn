@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  id="Definitions_Message"
+  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:message id="Message_order_received" name="order.received" />
+  <bpmn:message id="Message_payment_done" name="payment.done" />
+
+  <bpmn:process id="messageProcess" name="Message Process" isExecutable="true">
+    <bpmn:startEvent id="startMessage" name="Order created">
+      <bpmn:outgoing>flow_to_wait_order</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:intermediateCatchEvent id="waitOrder" name="Wait for order">
+      <bpmn:incoming>flow_to_wait_order</bpmn:incoming>
+      <bpmn:outgoing>flow_to_wait_payment</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_1" messageRef="Message_order_received" />
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:intermediateCatchEvent id="waitPayment" name="Wait for payment">
+      <bpmn:incoming>flow_to_wait_payment</bpmn:incoming>
+      <bpmn:outgoing>flow_to_end</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_2" messageRef="Message_payment_done" />
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:intermediateCatchEvent id="waitOrderAgain" name="Order confirmed again">
+      <bpmn:incoming>flow_to_end</bpmn:incoming>
+      <bpmn:outgoing>flow_to_done</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_3" messageRef="Message_order_received" />
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:endEvent id="endMessage" name="Done">
+      <bpmn:incoming>flow_to_done</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="flow_to_wait_order" sourceRef="startMessage" targetRef="waitOrder" />
+    <bpmn:sequenceFlow id="flow_to_wait_payment" sourceRef="waitOrder" targetRef="waitPayment" />
+    <bpmn:sequenceFlow id="flow_to_end" sourceRef="waitPayment" targetRef="waitOrderAgain" />
+    <bpmn:sequenceFlow id="flow_to_done" sourceRef="waitOrderAgain" targetRef="endMessage" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_messageProcess">
+    <bpmndi:BPMNPlane id="BPMNPlane_messageProcess" bpmnElement="messageProcess">
+      <bpmndi:BPMNShape id="startMessage_di" bpmnElement="startMessage">
+        <dc:Bounds x="120" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="waitOrder_di" bpmnElement="waitOrder">
+        <dc:Bounds x="260" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="waitPayment_di" bpmnElement="waitPayment">
+        <dc:Bounds x="400" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="waitOrderAgain_di" bpmnElement="waitOrderAgain">
+        <dc:Bounds x="540" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endMessage_di" bpmnElement="endMessage">
+        <dc:Bounds x="680" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow_to_wait_order_di" bpmnElement="flow_to_wait_order">
+        <di:waypoint x="156" y="220" />
+        <di:waypoint x="260" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_to_wait_payment_di" bpmnElement="flow_to_wait_payment">
+        <di:waypoint x="296" y="220" />
+        <di:waypoint x="400" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_to_end_di" bpmnElement="flow_to_end">
+        <di:waypoint x="436" y="220" />
+        <di:waypoint x="540" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_to_done_di" bpmnElement="flow_to_done">
+        <di:waypoint x="576" y="220" />
+        <di:waypoint x="680" y="220" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

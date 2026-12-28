@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  id="Definitions_MultiRouter"
+  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="multiRouterProcess" name="Multi Router Process" isExecutable="true">
+    <bpmn:startEvent id="startRequest" name="Request Received">
+      <bpmn:outgoing>flow_start_route</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:inclusiveGateway id="routeRequest" name="Route Request" default="flow_standard">
+      <bpmn:incoming>flow_start_route</bpmn:incoming>
+      <bpmn:outgoing>flow_express</bpmn:outgoing>
+      <bpmn:outgoing>flow_standard</bpmn:outgoing>
+    </bpmn:inclusiveGateway>
+
+    <bpmn:serviceTask id="expressTask" name="Fast Track">
+      <bpmn:incoming>flow_express</bpmn:incoming>
+      <bpmn:outgoing>flow_express_end</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="standardTask" name="Standard Review">
+      <bpmn:incoming>flow_standard</bpmn:incoming>
+      <bpmn:outgoing>flow_standard_end</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="endRouted" name="Routed">
+      <bpmn:incoming>flow_express_end</bpmn:incoming>
+      <bpmn:incoming>flow_standard_end</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="flow_start_route" sourceRef="startRequest" targetRef="routeRequest" />
+    <bpmn:sequenceFlow id="flow_express" name="Express" sourceRef="routeRequest" targetRef="expressTask">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${priority == 'express'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow_standard" name="Default" sourceRef="routeRequest" targetRef="standardTask" />
+    <bpmn:sequenceFlow id="flow_express_end" sourceRef="expressTask" targetRef="endRouted" />
+    <bpmn:sequenceFlow id="flow_standard_end" sourceRef="standardTask" targetRef="endRouted" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_multiRouterProcess">
+    <bpmndi:BPMNPlane id="BPMNPlane_multiRouterProcess" bpmnElement="multiRouterProcess">
+      <bpmndi:BPMNShape id="startRequest_di" bpmnElement="startRequest">
+        <dc:Bounds x="120" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="routeRequest_di" bpmnElement="routeRequest">
+        <dc:Bounds x="330" y="195" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expressTask_di" bpmnElement="expressTask">
+        <dc:Bounds x="450" y="110" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="standardTask_di" bpmnElement="standardTask">
+        <dc:Bounds x="450" y="260" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endRouted_di" bpmnElement="endRouted">
+        <dc:Bounds x="650" y="202" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow_start_route_di" bpmnElement="flow_start_route">
+        <di:waypoint x="156" y="220" />
+        <di:waypoint x="330" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_express_di" bpmnElement="flow_express">
+        <di:waypoint x="380" y="220" />
+        <di:waypoint x="415" y="220" />
+        <di:waypoint x="415" y="150" />
+        <di:waypoint x="450" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_standard_di" bpmnElement="flow_standard">
+        <di:waypoint x="380" y="220" />
+        <di:waypoint x="415" y="220" />
+        <di:waypoint x="415" y="300" />
+        <di:waypoint x="450" y="300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_express_end_di" bpmnElement="flow_express_end">
+        <di:waypoint x="570" y="150" />
+        <di:waypoint x="668" y="150" />
+        <di:waypoint x="668" y="202" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_standard_end_di" bpmnElement="flow_standard_end">
+        <di:waypoint x="570" y="300" />
+        <di:waypoint x="668" y="300" />
+        <di:waypoint x="668" y="238" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

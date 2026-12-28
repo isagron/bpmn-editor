@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  id="Definitions_SubProcess"
+  targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="claimProcess" name="Claim Process" isExecutable="true">
+    <bpmn:startEvent id="ClaimStart" name="Claim filed">
+      <bpmn:outgoing>flow_outer_in</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:subProcess id="ReviewFrame" name="Review">
+      <bpmn:incoming>flow_outer_in</bpmn:incoming>
+      <bpmn:outgoing>flow_outer_out</bpmn:outgoing>
+
+      <bpmn:startEvent id="ReviewStart" name="Review opened">
+        <bpmn:outgoing>flow_inner_start</bpmn:outgoing>
+      </bpmn:startEvent>
+
+      <bpmn:serviceTask id="CheckDocs" name="Check documents">
+        <bpmn:incoming>flow_inner_start</bpmn:incoming>
+        <bpmn:outgoing>flow_inner_end</bpmn:outgoing>
+      </bpmn:serviceTask>
+
+      <bpmn:endEvent id="ReviewEnd" name="Review done">
+        <bpmn:incoming>flow_inner_end</bpmn:incoming>
+      </bpmn:endEvent>
+
+      <bpmn:sequenceFlow id="flow_inner_start" sourceRef="ReviewStart" targetRef="CheckDocs" />
+      <bpmn:sequenceFlow id="flow_inner_end" sourceRef="CheckDocs" targetRef="ReviewEnd" />
+    </bpmn:subProcess>
+
+    <bpmn:endEvent id="ClaimEnd" name="Claim closed">
+      <bpmn:incoming>flow_outer_out</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="flow_outer_in" sourceRef="ClaimStart" targetRef="ReviewFrame" />
+    <bpmn:sequenceFlow id="flow_outer_out" sourceRef="ReviewFrame" targetRef="ClaimEnd" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_claimProcess">
+    <bpmndi:BPMNPlane id="BPMNPlane_claimProcess" bpmnElement="claimProcess">
+      <bpmndi:BPMNShape id="ClaimStart_di" bpmnElement="ClaimStart">
+        <dc:Bounds x="120" y="252" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReviewFrame_di" bpmnElement="ReviewFrame" isExpanded="true">
+        <dc:Bounds x="300" y="150" width="480" height="240" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReviewStart_di" bpmnElement="ReviewStart">
+        <dc:Bounds x="348" y="272" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CheckDocs_di" bpmnElement="CheckDocs">
+        <dc:Bounds x="460" y="250" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReviewEnd_di" bpmnElement="ReviewEnd">
+        <dc:Bounds x="696" y="272" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ClaimEnd_di" bpmnElement="ClaimEnd">
+        <dc:Bounds x="840" y="252" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow_outer_in_di" bpmnElement="flow_outer_in">
+        <di:waypoint x="156" y="270" />
+        <di:waypoint x="300" y="270" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_outer_out_di" bpmnElement="flow_outer_out">
+        <di:waypoint x="780" y="270" />
+        <di:waypoint x="840" y="270" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_inner_start_di" bpmnElement="flow_inner_start">
+        <di:waypoint x="384" y="290" />
+        <di:waypoint x="460" y="290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_inner_end_di" bpmnElement="flow_inner_end">
+        <di:waypoint x="580" y="290" />
+        <di:waypoint x="696" y="290" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
