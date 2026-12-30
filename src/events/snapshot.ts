@@ -1,4 +1,4 @@
-import type { BpmnNodeType, ProcessMeta } from '@/model';
+import { countFlows, hasGatewayMode, resolveGatewayMode, type BpmnNodeType, type ProcessMeta } from '@/model';
 import type {
   ConnectionSnapshot,
   DiagramReplacedDetail,
@@ -46,6 +46,25 @@ const defaultBpmnTypeOf: BpmnTypeResolver = (nodeType) =>
 export function toElementSnapshot(
   node: SnapshotNodeInput,
   bpmnTypeOf: BpmnTypeResolver = defaultBpmnTypeOf,
+  edges: readonly SnapshotEdgeInput[] = [],
+): ElementSnapshot {
+  return buildElement(node, bpmnTypeOf, () => countFlows(edges));
+}
+
+function toElementSnapshots(
+  nodes: SnapshotNodeInput[],
+  edges: SnapshotEdgeInput[],
+  bpmnTypeOf: BpmnTypeResolver = defaultBpmnTypeOf,
+): ElementSnapshot[] {
+  let counts: ReturnType<typeof countFlows> | undefined;
+  const getCounts = () => (counts ??= countFlows(edges));
+  return nodes.map((node) => buildElement(node, bpmnTypeOf, getCounts));
+}
+
+function buildElement(
+  node: SnapshotNodeInput,
+  bpmnTypeOf: BpmnTypeResolver,
+  counts: () => ReturnType<typeof countFlows>,
 ): ElementSnapshot {
   const type = (node.type ?? 'serviceTask') as BpmnNodeType;
   const element: ElementSnapshot = {
@@ -59,6 +78,9 @@ export function toElementSnapshot(
     properties: { ...(node.data.properties ?? {}) },
   };
   if (node.parentId) element.parentId = node.parentId;
+  if (hasGatewayMode(type)) {
+    element.gatewayMode = resolveGatewayMode(element.properties, counts().incoming(node.id), counts().outgoing(node.id));
+  }
   return element;
 }
 
@@ -85,7 +107,7 @@ export function toStructuralSnapshot(
   bpmnTypeOf?: BpmnTypeResolver,
 ): StructuralSnapshot {
   return {
-    elements: nodes.map((node) => toElementSnapshot(node, bpmnTypeOf)),
+    elements: toElementSnapshots(nodes, edges, bpmnTypeOf),
     connections: edges.map(toConnectionSnapshot),
     ...(process ? { process: { ...process } } : {}),
   };
@@ -99,7 +121,7 @@ export function toDiagramReplacedDetail(
 ): DiagramReplacedDetail {
   return {
     process: { ...process },
-    elements: nodes.map((node) => toElementSnapshot(node, bpmnTypeOf)),
+    elements: toElementSnapshots(nodes, edges, bpmnTypeOf),
     connections: edges.map(toConnectionSnapshot),
   };
 }

@@ -20,7 +20,7 @@ export function EndEventNode({ data, selected, type }: NodeProps) {
       className={cn(
         'group relative flex h-10 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] pl-1.5 pr-4 shadow-xs transition-all hover:border-[var(--border-hover)] hover:shadow-md',
         selected && 'border-[var(--accent)] ring-2 ring-[var(--accent)]/25',
-        nodeData.error && 'border-[var(--danger)] ring-2 ring-[var(--danger)]/20',
+        nodeData.errors?.length && 'border-[var(--danger)] ring-2 ring-[var(--danger)]/20',
       )}
     >
       <NodeActionMenu selected={selected} />
@@ -38,7 +38,7 @@ export function EndEventNode({ data, selected, type }: NodeProps) {
         {nodeData.name || 'End'}
       </span>
 
-      <ErrorBadge message={nodeData.error} />
+      <ErrorBadge errors={nodeData.errors} />
       <Handle type="target" position={Position.Left} id="left" />
     </motion.div>
   );

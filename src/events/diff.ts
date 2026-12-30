@@ -3,6 +3,7 @@ import { createEventId, createTransactionId } from './ids';
 import type {
   CanvasEvent,
   CanvasEventCause,
+  ConnectionEndpoint,
   ConnectionSnapshot,
   ElementSnapshot,
   PropertyChange,
@@ -30,6 +31,7 @@ function cloneElement(element: ElementSnapshot): ElementSnapshot {
     size: { ...element.size },
     properties: { ...element.properties },
     ...(element.parentId !== undefined ? { parentId: element.parentId } : {}),
+    ...(element.gatewayMode !== undefined ? { gatewayMode: element.gatewayMode } : {}),
   };
 }
 
@@ -204,6 +206,33 @@ export function diffSnapshots(
     }
   }
 
+  const incoming = new Map<string, string[]>();
+  const outgoing = new Map<string, string[]>();
+  const index = (map: Map<string, string[]>, key: string, id: string) => {
+    const list = map.get(key);
+    if (list) list.push(id);
+    else map.set(key, [id]);
+  };
+  for (const connection of after.connections) {
+    index(outgoing, connection.source, connection.id);
+    index(incoming, connection.target, connection.id);
+  }
+
+  /** `beforeId` is true when `id` comes from the earlier snapshot. */
+  const endpoint = (id: string, beforeId: boolean): ConnectionEndpoint | null => {
+    const current = afterElements.get(beforeId ? (renamedElements.get(id) ?? id) : id);
+    if (current) {
+      return {
+        element: cloneElement(current),
+        removed: false,
+        incoming: [...(incoming.get(current.id) ?? [])],
+        outgoing: [...(outgoing.get(current.id) ?? [])],
+      };
+    }
+    const gone = beforeId ? beforeElements.get(id) : undefined;
+    return gone ? { element: cloneElement(gone), removed: true, incoming: [], outgoing: [] } : null;
+  };
+
   const events: CanvasEvent[] = [];
   const base = { cause, transactionId, timestamp };
 
@@ -231,7 +260,11 @@ export function diffSnapshots(
       ...base,
       id: createEventId(),
       type: 'connection.removed',
-      detail: { connection: cloneConnection(connection) },
+      detail: {
+        connection: cloneConnection(connection),
+        source: endpoint(connection.source, true),
+        target: endpoint(connection.target, true),
+      },
     });
   }
 
@@ -335,7 +368,11 @@ export function diffSnapshots(
       ...base,
       id: createEventId(),
       type: 'connection.added',
-      detail: { connection: cloneConnection(connection) },
+      detail: {
+        connection: cloneConnection(connection),
+        source: endpoint(connection.source, false),
+        target: endpoint(connection.target, false),
+      },
     });
   }
 

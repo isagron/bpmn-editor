@@ -36,6 +36,26 @@ const simpleConverter = (nodeType: BpmnNodeType, bpmnType: string): NodeConverte
     }),
 });
 
+/** Inclusive and parallel gateways keep their mode in `gatewayDirection`. */
+const gatewayConverter = (nodeType: BpmnNodeType, bpmnType: string): NodeConverter => ({
+  nodeType,
+  bpmnType,
+  fromModdle: (element) => {
+    if (element.gatewayDirection === 'Diverging') return { gatewayMode: 'fork' };
+    if (element.gatewayDirection === 'Converging') return { gatewayMode: 'join' };
+    return {};
+  },
+  toModdle: (moddle, node) => {
+    const mode = node.properties.gatewayMode;
+    return moddle.create(bpmnType, {
+      id: node.id,
+      name: node.name || undefined,
+      ...(mode === 'fork' ? { gatewayDirection: 'Diverging' } : {}),
+      ...(mode === 'join' ? { gatewayDirection: 'Converging' } : {}),
+    });
+  },
+});
+
 /** Returns a formal expression with the given body, or undefined when the body is empty. */
 function formalExpression(moddle: BpmnModdle, body: unknown): ModdleElement | undefined {
   if (typeof body !== 'string' || body.trim().length === 0) return undefined;
@@ -156,8 +176,8 @@ export const NODE_CONVERTERS: NodeConverter[] = [
   simpleConverter('endEvent', 'bpmn:EndEvent'),
   simpleConverter('serviceTask', 'bpmn:ServiceTask'),
   simpleConverter('exclusiveGateway', 'bpmn:ExclusiveGateway'),
-  simpleConverter('parallelGateway', 'bpmn:ParallelGateway'),
-  simpleConverter('inclusiveGateway', 'bpmn:InclusiveGateway'),
+  gatewayConverter('parallelGateway', 'bpmn:ParallelGateway'),
+  gatewayConverter('inclusiveGateway', 'bpmn:InclusiveGateway'),
   simpleConverter('userTask', 'bpmn:UserTask'),
   timerEventConverter,
   scheduleEventConverter,

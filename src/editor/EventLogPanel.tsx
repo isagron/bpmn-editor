@@ -53,6 +53,8 @@ function summarize(event: CanvasEvent): string {
       return event.detail.entries.map((entry) => entry.label).join(', ');
     case 'history.changed':
       return `undo ${event.detail.canUndo ? 'on' : 'off'} · redo ${event.detail.canRedo ? 'on' : 'off'}`;
+    case 'action.triggered':
+      return `${event.detail.label} · ${event.detail.categoryLabel ?? event.detail.menu}`;
   }
 }
 
@@ -87,6 +89,7 @@ const TYPE_LABELS: Record<CanvasEventType, string> = {
   'history.undo': 'Host undo',
   'history.redo': 'Host redo',
   'history.changed': 'History changed',
+  'action.triggered': 'Host action',
 };
 
 export function EventLogPanel({
@@ -115,7 +118,7 @@ export function EventLogPanel({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.16, ease: 'easeOut' }}
-          className="absolute top-3 left-3 z-30 flex max-h-[70vh] w-[22rem] flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xl"
+          className="absolute top-3 left-3 z-30 flex max-h-[70cqh] w-[22rem] flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xl"
         >
           <div className="flex items-center justify-between border-b border-[var(--border)] px-3.5 py-2.5">
             <div>

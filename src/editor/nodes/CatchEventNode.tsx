@@ -4,6 +4,7 @@ import { CalendarClock, Mail, Timer, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { BpmnNodeData } from '../types';
 import { ErrorBadge } from './ErrorBadge';
+import { ConnectHandle } from './ConnectHandle';
 import { NodeActionMenu } from './NodeActionMenu';
 import { catchEventSummary, isCatchEventType, type CatchEventType } from './catchEventSummary';
 import { nodeAccentColor, nodeAccentSoft } from './nodeAccent';
@@ -34,7 +35,7 @@ export function CatchEventNode({ type, data, selected }: NodeProps) {
       className={cn(
         'group relative flex min-h-10 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] py-1 pl-1.5 pr-4 shadow-xs transition-all hover:border-[var(--border-hover)] hover:shadow-md',
         selected && 'border-[var(--accent)] ring-2 ring-[var(--accent)]/25',
-        nodeData.error && 'border-[var(--danger)] ring-2 ring-[var(--danger)]/20',
+        nodeData.errors?.length && 'border-[var(--danger)] ring-2 ring-[var(--danger)]/20',
       )}
     >
       <NodeActionMenu selected={selected} />
@@ -57,8 +58,8 @@ export function CatchEventNode({ type, data, selected }: NodeProps) {
         <span className="whitespace-nowrap text-[11px] text-[var(--text-muted)]">{summary}</span>
       </div>
 
-      <ErrorBadge message={nodeData.error} />
-      <Handle type="source" position={Position.Right} id="right" />
+      <ErrorBadge errors={nodeData.errors} />
+      <ConnectHandle position={Position.Right} id="right" />
     </motion.div>
   );
 }

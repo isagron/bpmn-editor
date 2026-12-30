@@ -15,7 +15,7 @@ const DESCRIPTIONS: Record<BpmnNodeType, string> = {
   endEvent: 'Marks the end of a process branch',
   serviceTask: 'Automated system, script, or API step',
   userTask: 'Step where a person provides input',
-  exclusiveGateway: 'Routes to exactly one of two branches',
+  exclusiveGateway: 'Routes to exactly one branch',
   parallelGateway: 'Splits or joins concurrent branches',
   inclusiveGateway: 'Routes to one or more branches, with a default',
   timerEvent: 'Waits for a duration, then continues',

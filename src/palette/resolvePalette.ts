@@ -32,6 +32,7 @@ export interface ResolvedPaletteElement {
   icon: string;
   defaultName?: string;
   hostRef?: string;
+  gatewayMode?: PaletteElement['gatewayMode'];
   /** CSS color after inheritance: the element's own color, else the nearest folder color. */
   color: string;
 }
@@ -80,6 +81,7 @@ function resolveChildren(children: PaletteNode[], folderColor: string): Resolved
       icon: child.icon,
       defaultName: child.defaultName,
       ...(child.hostRef ? { hostRef: child.hostRef } : {}),
+      ...(child.gatewayMode ? { gatewayMode: child.gatewayMode } : {}),
       color: child.color ? toCssColor(child.color) : folderColor,
     });
   }

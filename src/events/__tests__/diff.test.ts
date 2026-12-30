@@ -358,3 +358,43 @@ describe('diffSnapshots', () => {
     expect(events[0]).toMatchObject({ detail: { elementId: 'Frame' } });
   });
 });
+
+describe('connection endpoints', () => {
+  const a = element('A', { hostRef: 'a.ref' });
+  const b = element('B', { position: { x: 200, y: 0 } });
+  const c = element('C', { position: { x: 400, y: 0 } });
+  const f1 = connection('F1', 'A', 'B');
+  const f2 = connection('F2', 'B', 'C');
+
+  it('describes both ends of an added connection', () => {
+    const [event] = diffSnapshots(snap([a, b, c], [f1]), snap([a, b, c], [f1, f2]));
+    expect(event.detail).toEqual({
+      connection: f2,
+      source: { element: b, removed: false, incoming: ['F1'], outgoing: ['F2'] },
+      target: { element: c, removed: false, incoming: ['F2'], outgoing: [] },
+    });
+  });
+
+  it('describes both ends after a connection is removed', () => {
+    const [event] = diffSnapshots(snap([a, b, c], [f1, f2]), snap([a, b, c], [f2]));
+    expect(event.detail).toEqual({
+      connection: f1,
+      source: { element: a, removed: false, incoming: [], outgoing: [] },
+      target: { element: b, removed: false, incoming: [], outgoing: ['F2'] },
+    });
+  });
+
+  it('flags an end removed in the same transaction', () => {
+    const [event] = diffSnapshots(snap([a, b], [f1]), snap([a]));
+    expect(event.detail).toMatchObject({
+      source: { removed: false, outgoing: [] },
+      target: { element: b, removed: true, incoming: [], outgoing: [] },
+    });
+  });
+
+  it('uses the new id of an end renamed in the same transaction', () => {
+    const events = diffSnapshots(snap([a, b], [f1]), snap([{ ...a, id: 'A2' }, b]));
+    const removed = events.find((e) => e.type === 'connection.removed');
+    expect(removed?.detail).toMatchObject({ source: { element: { id: 'A2' }, removed: false } });
+  });
+});

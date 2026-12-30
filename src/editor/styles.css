@@ -1,0 +1,229 @@
+@import "tailwindcss" source("..");
+@source not inline("container");
+@import "@xyflow/react/dist/style.css";
+
+@custom-variant dark (&:where(.bpmn-editor.dark, .bpmn-editor.dark *));
+
+@theme inline {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  --color-background: var(--canvas-bg);
+  --color-foreground: var(--text-primary);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text-primary);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text-primary);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-foreground);
+  --color-secondary: var(--surface-subtle);
+  --color-secondary-foreground: var(--text-primary);
+  --color-muted: var(--surface-subtle);
+  --color-muted-foreground: var(--text-secondary);
+  --color-accent: var(--surface-hover);
+  --color-accent-foreground: var(--text-primary);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: #ffffff;
+  --color-border: var(--border);
+  --color-input: var(--border-hover);
+  --color-ring: var(--accent);
+}
+
+.bpmn-editor {
+  --canvas-bg: #fafafa;
+  --canvas-dot: #d4d4d8;
+  --surface: #ffffff;
+  --surface-subtle: #f4f4f5;
+  --surface-hover: #ececef;
+
+  --border: #e4e4e7;
+  --border-hover: #d4d4d8;
+
+  --text-primary: #09090b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+
+  --accent: #4f46e5;
+  --accent-foreground: #ffffff;
+  --accent-soft: #eef2ff;
+
+  --node-start: #10b981;
+  --node-start-soft: #ecfdf5;
+  --node-end: #f43f5e;
+  --node-end-soft: #fff1f2;
+  --node-service: #4f46e5;
+  --node-service-soft: #eef2ff;
+  --node-decision: #f59e0b;
+  --node-decision-soft: #fffbeb;
+  --node-parallel: #0ea5e9;
+  --node-parallel-soft: #f0f9ff;
+  --node-router: #d946ef;
+  --node-router-soft: #fdf4ff;
+  --node-user: #0d9488;
+  --node-user-soft: #f0fdfa;
+  --node-catch: #ea580c;
+  --node-catch-soft: #fff7ed;
+
+  --edge-stroke: #a1a1aa;
+  --danger: #e11d48;
+  --danger-soft: #fff1f2;
+}
+
+.bpmn-editor.dark {
+  --canvas-bg: #09090b;
+  --canvas-dot: #303036;
+  --surface: #111114;
+  --surface-subtle: #18181b;
+  --surface-hover: #222227;
+
+  --border: #27272a;
+  --border-hover: #3f3f46;
+
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  --accent: #6366f1;
+  --accent-foreground: #ffffff;
+  --accent-soft: rgba(99, 102, 241, 0.16);
+
+  --node-start: #34d399;
+  --node-start-soft: rgba(16, 185, 129, 0.14);
+  --node-end: #fb7185;
+  --node-end-soft: rgba(244, 63, 94, 0.14);
+  --node-service: #818cf8;
+  --node-service-soft: rgba(99, 102, 241, 0.16);
+  --node-decision: #fbbf24;
+  --node-decision-soft: rgba(245, 158, 11, 0.14);
+  --node-parallel: #38bdf8;
+  --node-parallel-soft: rgba(14, 165, 233, 0.14);
+  --node-router: #e879f9;
+  --node-router-soft: rgba(217, 70, 239, 0.14);
+  --node-user: #2dd4bf;
+  --node-user-soft: rgba(20, 184, 166, 0.14);
+  --node-catch: #fb923c;
+  --node-catch-soft: rgba(249, 115, 22, 0.14);
+
+  --edge-stroke: #52525b;
+  --danger: #fb7185;
+  --danger-soft: rgba(244, 63, 94, 0.15);
+}
+
+/* The editor fills its parent and is the frame of reference for its overlays. */
+.bpmn-editor {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--canvas-bg);
+  color: var(--text-primary);
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-align: start;
+  text-transform: none;
+  white-space: normal;
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Undo host page styles that Tailwind's reset leaves alone. */
+@layer base {
+  h1, h2, h3, h4, h5, h6 {
+    color: inherit;
+    line-height: inherit;
+    letter-spacing: inherit;
+    text-transform: none;
+  }
+
+  code, pre {
+    background-color: transparent;
+    border-radius: 0;
+  }
+}
+
+/* React Flow visual overrides */
+.react-flow__pane {
+  background-color: var(--canvas-bg);
+}
+
+.react-flow__minimap {
+  background-color: var(--surface) !important;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+  overflow: hidden;
+}
+
+.bpmn-editor.dark .react-flow__minimap {
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.45);
+}
+
+.react-flow__handle {
+  width: 9px;
+  height: 9px;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  opacity: 0;
+  transition: opacity 140ms ease, transform 140ms ease, background-color 140ms ease;
+}
+
+.react-flow__node:hover .react-flow__handle,
+.react-flow__handle.connectingfrom,
+.react-flow__handle.connectingto {
+  opacity: 1;
+}
+
+.react-flow__handle:hover {
+  transform: scale(1.25);
+  background: var(--accent);
+}
+
+/* The plus button sits on top of an outgoing handle without changing the handle's own box. */
+.react-flow__handle.bpmn-connect-handle {
+  background: transparent;
+  border: none;
+  z-index: 5;
+}
+.react-flow__handle-right.bpmn-connect-handle { transform: translate(50%, -50%); }
+.react-flow__handle-top.bpmn-connect-handle { transform: translate(-50%, -50%); }
+.react-flow__handle-bottom.bpmn-connect-handle { transform: translate(-50%, 50%); }
+.react-flow__handle.bpmn-connect-handle.connectionindicator { cursor: pointer; }
+.react-flow__node.selected .bpmn-connect-handle,
+.react-flow__handle.bpmn-connect-handle.is-open,
+.react-flow__handle.bpmn-connect-handle:focus-visible { opacity: 1; }
+.react-flow__handle.bpmn-connect-handle:focus-visible { outline: none; }
+
+.bpmn-connect-button {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--accent);
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+  transform: translate(-50%, -50%);
+  transition: transform 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.bpmn-connect-button svg { pointer-events: none; flex-shrink: 0; }
+.bpmn-connect-handle:hover .bpmn-connect-button,
+.bpmn-connect-handle:focus-visible .bpmn-connect-button,
+.bpmn-connect-handle.is-open .bpmn-connect-button,
+.bpmn-connect-handle.connectingfrom .bpmn-connect-button {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  transform: translate(-50%, -50%) scale(1.1);
+}

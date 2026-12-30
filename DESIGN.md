@@ -10,7 +10,7 @@ Inspired by **n8n**, **Linear**, **Retool Workflows**, and **React Flow Pro Work
 
 ## 2. Design Tokens (CSS Variables)
 
-All colors are defined as semantic CSS variables in `src/index.css` under `:root` (light) and `.dark` (dark):
+All colors are defined as semantic CSS variables in `src/editor/styles.css` under `.bpmn-editor` (light) and `.bpmn-editor.dark` (dark):
 
 | Token | Light | Dark | Usage |
 | :--- | :--- | :--- | :--- |
@@ -46,7 +46,7 @@ All colors are defined as semantic CSS variables in `src/index.css` under `:root
 - **Body**:
   - Title: `text-[13px] font-medium` (element `name`, fallback `"Service Task"`).
   - Subtitle: `text-[11px] text-[var(--text-secondary)] truncate` showing `Service task · <id>`.
-- **Handles**: Left (`target`) and Right (`source`) small `8px` round dots, hidden by default and revealed smoothly on hover or while connecting.
+- **Handles**: The left (`target`) handle is a small round dot, hidden by default and revealed on hover or while connecting. Each outgoing (`source`) handle is a `22px` round button with a plus icon, shown on hover and selection. Clicking it opens a searchable menu of palette categories and elements, and the chosen element is added on that side, already connected. Dragging from it connects to an existing element.
 
 ### 3.2 Start & End Event Pills
 - **Shape**: Compact `rounded-full` pill (`h-10 px-3.5`) with `1px` border and soft shadow.
@@ -67,16 +67,16 @@ All colors are defined as semantic CSS variables in `src/index.css` under `:root
 | **Default** | `1px solid var(--border)`, subtle `shadow-xs` (`0 1px 2px rgba(0,0,0,0.04)`). |
 | **Hover** | Border shifts to `--border-hover`, slightly elevated `shadow-md`, connection handles fade in (`opacity: 1`). |
 | **Selected** | `border-[var(--accent)]` + `ring-2 ring-[var(--accent)]/25`, handles visible. |
-| **Error** | `border-[var(--danger)]` + subtle rose ring + compact inline error icon (e.g. invalid/duplicate ID or validation error). |
+| **Error** | `border-[var(--danger)]` + subtle rose ring + compact inline error icon (e.g. invalid/duplicate ID or validation error). Clicking the icon opens a popover listing the element's errors. |
 
 ---
 
-## 5. Edges & Inline Insertion
+## 5. Edges & Default Flows
 - **Path**: `getSmoothStepPath({ borderRadius: 12 })` with `1.75px` neutral stroke (`--edge-stroke`), highlighted in `--accent` on hover or selection.
 - **Labels**:
   - Condition expression or edge name rendered in a compact rounded pill (`rounded-full`).
   - Default flow rendered with a subtle `"default"` pill badge.
-- **Insert Button (`+`)**: Centered on the edge midpoint, appears on hover/selection (and subtly visible on simple edges). Clicking opens a floating node-picker menu to splice a Service Task, Decision, or Parallel node directly into that edge.
+- **Default Flow Control**: On flows out of an Exclusive Gateway or an inclusive fork, a compact **Set default** button appears at the midpoint (below the label, if any) on hover or selection. Selecting the gateway shows it on each of its flows. On the default flow the button reads **Remove default**.
 
 ---
 

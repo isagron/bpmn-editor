@@ -37,6 +37,8 @@ function sampleEvent(type: CanvasEvent['type'] = 'element.added'): CanvasEvent {
         source: 'A',
         target: 'B',
       },
+      source: null,
+      target: null,
     },
   };
 }

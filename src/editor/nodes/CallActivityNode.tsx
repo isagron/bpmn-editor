@@ -1,15 +1,17 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { motion } from 'framer-motion';
-import { AlertCircle, Workflow } from 'lucide-react';
+import { Workflow } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { BpmnNodeData } from '../types';
+import { ErrorBadge } from './ErrorBadge';
+import { ConnectHandle } from './ConnectHandle';
 import { NodeActionMenu } from './NodeActionMenu';
 import { nodeAccentColor, nodeAccentSoft } from './nodeAccent';
 
 /** Nested Workflow (Story 10): a task-style card that calls another process. */
 export function CallActivityNode({ id, data, selected, type }: NodeProps) {
   const nodeData = data as BpmnNodeData;
-  const hasError = Boolean(nodeData.error);
+  const hasError = Boolean(nodeData.errors?.length);
   const accent = nodeAccentColor(nodeData, type);
   const accentSoft = nodeAccentSoft(nodeData, type);
   const calledElement =
@@ -51,11 +53,7 @@ export function CallActivityNode({ id, data, selected, type }: NodeProps) {
           <span className="shrink-0 rounded-full border border-[var(--border)] px-1.5 py-px text-[10px] font-medium text-[var(--text-secondary)]">
             nested
           </span>
-          {hasError && (
-            <span title={nodeData.error} className="shrink-0 text-[var(--danger)]">
-              <AlertCircle className="h-3.5 w-3.5" />
-            </span>
-          )}
+          <ErrorBadge errors={nodeData.errors} variant="inline" />
         </div>
         <div className="mt-0.5 truncate text-[11px] leading-tight text-[var(--text-secondary)]">
           {calledElement ? `Calls ${calledElement}` : `Call activity · ${id}`}
@@ -63,7 +61,7 @@ export function CallActivityNode({ id, data, selected, type }: NodeProps) {
       </div>
 
       <Handle type="target" position={Position.Left} id="left" />
-      <Handle type="source" position={Position.Right} id="right" />
+      <ConnectHandle position={Position.Right} id="right" />
     </motion.div>
   );
 }

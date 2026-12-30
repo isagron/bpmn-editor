@@ -4,6 +4,7 @@ import { GitBranch } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { BpmnNodeData } from '../types';
 import { ErrorBadge } from './ErrorBadge';
+import { ConnectHandle } from './ConnectHandle';
 import { NodeActionMenu } from './NodeActionMenu';
 import { nodeAccentColor, nodeAccentSoft } from './nodeAccent';
 
@@ -22,7 +23,7 @@ export function ExclusiveGatewayNode({ data, selected, type }: NodeProps) {
         selected && 'border-[var(--accent)] ring-2 ring-[var(--accent)]/25',
       )}
     >
-      <NodeActionMenu selected={selected} />
+      <NodeActionMenu selected={selected} offset={28} />
       <div
         className="absolute inset-y-0 left-0 w-[3px] rounded-l-[11px]"
         style={{ backgroundColor: accent }}
@@ -47,11 +48,11 @@ export function ExclusiveGatewayNode({ data, selected, type }: NodeProps) {
         </div>
       </div>
 
-      <ErrorBadge message={nodeData.error} />
+      <ErrorBadge errors={nodeData.errors} />
       <Handle type="target" position={Position.Left} id="left" />
-      <Handle type="source" position={Position.Right} id="right" />
-      <Handle type="source" position={Position.Top} id="top" />
-      <Handle type="source" position={Position.Bottom} id="bottom" />
+      <ConnectHandle position={Position.Right} id="right" />
+      <ConnectHandle position={Position.Top} id="top" />
+      <ConnectHandle position={Position.Bottom} id="bottom" />
     </motion.div>
   );
 }

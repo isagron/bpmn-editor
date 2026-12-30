@@ -10,6 +10,8 @@ export const PALETTE_ICON_NAMES = [
   'GitBranch',
   'GitFork',
   'Split',
+  'GitMerge',
+  'Merge',
   'UserRound',
   'CreditCard',
   'Zap',

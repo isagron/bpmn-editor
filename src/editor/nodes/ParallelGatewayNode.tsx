@@ -1,14 +1,17 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { motion } from 'framer-motion';
-import { GitFork } from 'lucide-react';
+import { GitMerge, GitFork } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { BpmnNodeData } from '../types';
 import { ErrorBadge } from './ErrorBadge';
+import { ConnectHandle } from './ConnectHandle';
 import { NodeActionMenu } from './NodeActionMenu';
 import { nodeAccentColor, nodeAccentSoft } from './nodeAccent';
 
 export function ParallelGatewayNode({ data, selected, type }: NodeProps) {
   const nodeData = data as BpmnNodeData;
+  const mode = nodeData.gatewayMode ?? null;
+  const Icon = mode === 'join' ? GitMerge : GitFork;
   const accent = nodeAccentColor(nodeData, type);
   const accentSoft = nodeAccentSoft(nodeData, type);
 
@@ -22,7 +25,7 @@ export function ParallelGatewayNode({ data, selected, type }: NodeProps) {
         selected && 'border-[var(--accent)] ring-2 ring-[var(--accent)]/25',
       )}
     >
-      <NodeActionMenu selected={selected} />
+      <NodeActionMenu selected={selected} gatewayMode={mode} />
       <div
         className="absolute inset-y-0 left-0 w-[3px] rounded-l-[11px]"
         style={{ backgroundColor: accent }}
@@ -35,7 +38,7 @@ export function ParallelGatewayNode({ data, selected, type }: NodeProps) {
           color: accent,
         }}
       >
-        <GitFork className="h-4 w-4" />
+        <Icon className="h-4 w-4" />
       </div>
 
       <div className="min-w-0">
@@ -43,15 +46,15 @@ export function ParallelGatewayNode({ data, selected, type }: NodeProps) {
           {nodeData.name || 'Parallel'}
         </div>
         <div className="mt-0.5 text-[10px] font-medium text-[var(--text-muted)]">
-          Parallel
+          {mode ? `Parallel ${mode}` : 'Parallel'}
         </div>
       </div>
 
-      <ErrorBadge message={nodeData.error} />
+      <ErrorBadge errors={nodeData.errors} />
       <Handle type="target" position={Position.Left} id="left" />
-      <Handle type="source" position={Position.Right} id="right" />
+      <ConnectHandle position={Position.Right} id="right" />
       <Handle type="target" position={Position.Top} id="top-target" />
-      <Handle type="source" position={Position.Bottom} id="bottom-source" />
+      <ConnectHandle position={Position.Bottom} id="bottom-source" />
     </motion.div>
   );
 }

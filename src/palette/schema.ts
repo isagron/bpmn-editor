@@ -26,6 +26,8 @@ export interface PaletteElement {
    * `bpmn:IntermediateCatchEvent` for Timer, Schedule and Message.
    */
   eventDefinition?: 'timer' | 'schedule' | 'message';
+  /** Mode preset for an inclusive or parallel gateway. Defaults to `fork`. */
+  gatewayMode?: 'fork' | 'join';
   icon: string;
   color?: string;
   /** Name given to the element when it is dropped on the canvas. */

@@ -37,7 +37,7 @@ export function Toast({ toast, onDismiss }: ToastProps) {
           exit={{ opacity: 0, y: 12 }}
           transition={{ duration: 0.16, ease: 'easeOut' }}
           role="status"
-          className={`pointer-events-none fixed bottom-6 left-1/2 z-50 flex max-w-md -translate-x-1/2 items-center gap-2 rounded-xl border bg-[var(--surface)] px-3.5 py-2.5 text-xs font-medium shadow-lg ${TONE_STYLES[toast.tone]}`}
+          className={`pointer-events-none absolute bottom-6 left-1/2 z-50 flex max-w-md -translate-x-1/2 items-center gap-2 rounded-xl border bg-[var(--surface)] px-3.5 py-2.5 text-xs font-medium shadow-lg ${TONE_STYLES[toast.tone]}`}
         >
           {toast.tone === 'info' ? (
             <Info className="h-3.5 w-3.5 shrink-0" />

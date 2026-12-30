@@ -1,14 +1,17 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { motion } from 'framer-motion';
-import { Split } from 'lucide-react';
+import { Merge, Split } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { BpmnNodeData } from '../types';
 import { ErrorBadge } from './ErrorBadge';
+import { ConnectHandle } from './ConnectHandle';
 import { NodeActionMenu } from './NodeActionMenu';
 import { nodeAccentColor, nodeAccentSoft } from './nodeAccent';
 
 export function MultiRouterNode({ data, selected, type }: NodeProps) {
   const nodeData = data as BpmnNodeData;
+  const mode = nodeData.gatewayMode ?? null;
+  const Icon = mode === 'join' ? Merge : Split;
   const accent = nodeAccentColor(nodeData, type);
   const accentSoft = nodeAccentSoft(nodeData, type);
 
@@ -22,7 +25,7 @@ export function MultiRouterNode({ data, selected, type }: NodeProps) {
         selected && 'border-[var(--accent)] ring-2 ring-[var(--accent)]/25',
       )}
     >
-      <NodeActionMenu selected={selected} />
+      <NodeActionMenu selected={selected} gatewayMode={mode} offset={28} />
       <div
         className="absolute inset-y-0 left-0 w-[3px] rounded-l-[11px]"
         style={{ backgroundColor: accent }}
@@ -35,7 +38,7 @@ export function MultiRouterNode({ data, selected, type }: NodeProps) {
           color: accent,
         }}
       >
-        <Split className="h-4 w-4" />
+        <Icon className="h-4 w-4" />
       </div>
 
       <div className="min-w-0">
@@ -43,15 +46,17 @@ export function MultiRouterNode({ data, selected, type }: NodeProps) {
           {nodeData.name || 'Multi Router'}
         </div>
         <div className="mt-0.5 text-[10px] font-medium text-[var(--text-muted)]">
-          Inclusive
+          {mode ? `Inclusive ${mode}` : 'Inclusive'}
         </div>
       </div>
 
-      <ErrorBadge message={nodeData.error} />
+      <ErrorBadge errors={nodeData.errors} />
       <Handle type="target" position={Position.Left} id="left" />
-      <Handle type="source" position={Position.Right} id="right" />
-      <Handle type="source" position={Position.Top} id="top" />
-      <Handle type="source" position={Position.Bottom} id="bottom" />
+      <ConnectHandle position={Position.Right} id="right" />
+      <ConnectHandle position={Position.Top} id="top" />
+      {/* Beside the plus button, so both stay reachable. */}
+      {mode === 'join' && <Handle type="target" position={Position.Top} id="top-target" style={{ left: '25%' }} />}
+      <ConnectHandle position={Position.Bottom} id="bottom" />
     </motion.div>
   );
 }

@@ -24,11 +24,10 @@ describe('validateConnection (creation-time rules)', () => {
     expect(validateConnection(task, start).valid).toBe(false);
   });
 
-  it('V2: rejects a second outgoing flow from a start event', () => {
+  it('allows a second outgoing flow from a start event; V2 reports it', () => {
     const existing = [{ source: start.id, target: task.id }];
     const result = validateConnection(start, task2, existing);
-    expect(result.valid).toBe(false);
-    expect(result.reason).toContain('only one outgoing');
+    expect(result.valid).toBe(true);
   });
 
   it('V2: allows the first outgoing flow from a start event', () => {
@@ -39,14 +38,13 @@ describe('validateConnection (creation-time rules)', () => {
     expect(validateConnection(end, task).valid).toBe(false);
   });
 
-  it('V4: rejects a third outgoing flow from a Decision', () => {
+  it('allows a third outgoing flow from a Decision; V4 reports it', () => {
     const existing = [
       { source: decision.id, target: task.id },
       { source: decision.id, target: task2.id },
     ];
     const result = validateConnection(decision, node('Task_3', 'serviceTask'), existing);
-    expect(result.valid).toBe(false);
-    expect(result.reason).toContain('exactly two');
+    expect(result.valid).toBe(true);
   });
 
   it('V4: allows the second outgoing flow from a Decision', () => {
@@ -74,8 +72,8 @@ describe('validateDiagram', () => {
       [
         { id: 'F1', source: start.id, target: task.id, name: '' },
         { id: 'F2', source: task.id, target: decision.id, name: '' },
-        { id: 'F3', source: decision.id, target: task2.id, name: '' },
-        { id: 'F4', source: decision.id, target: end.id, name: '' },
+        { id: 'F3', source: decision.id, target: task2.id, name: '', conditionExpression: 'x' },
+        { id: 'F4', source: decision.id, target: end.id, name: '', isDefault: true },
         { id: 'F5', source: task2.id, target: end.id, name: '' },
       ],
     );
@@ -114,7 +112,7 @@ describe('validateDiagram', () => {
   it('V4: flags a Decision that does not have exactly two outgoing flows', () => {
     const d = diagram(
       [decision, task],
-      [{ id: 'F1', source: decision.id, target: task.id, name: '' }],
+      [{ id: 'F1', source: decision.id, target: task.id, name: '', isDefault: true }],
     );
     const violations = validateDiagram(d);
     expect(violations).toHaveLength(1);
@@ -158,9 +156,9 @@ describe('validateDiagram', () => {
     expect(validateDiagram(d)).toEqual([]);
   });
 
-  it('V7: does not apply to a Multi Router without outgoing flows', () => {
+  it('V18: a Multi Router without flows or a mode is undetermined', () => {
     const router = node('Router_1', 'inclusiveGateway');
-    expect(validateDiagram(diagram([router], []))).toEqual([]);
+    expect(validateDiagram(diagram([router], [])).map((v) => v.ruleId)).toEqual(['V18']);
   });
 
   it('V4 does not apply to the Multi Router', () => {

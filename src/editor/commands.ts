@@ -1,51 +1,16 @@
-import { getNodeDescriptor, type BpmnNodeType, type ProcessMeta } from '@/model';
+import { getNodeDescriptor, isGatewayMode, type BpmnNodeType, type ProcessMeta } from '@/model';
 import type { CanvasEvent, SelectionIds } from '@/events';
 import type { EditorSnapshot, FlowBpmnEdge, FlowBpmnNode } from './types';
+import type { CommandError, CommandErrorCode, CommandResult, ConnectionPatch, ElementPatch, ProcessPatch } from './commandTypes';
+
+export type { CommandError, CommandErrorCode, CommandResult, ConnectionPatch, ElementPatch, ProcessPatch };
 
 /**
  * Diagram edits shared by the properties panel and the host commands. Pure functions over an
  * editor snapshot: they return the next snapshot or an error, and never touch React state.
  */
 
-export type CommandErrorCode =
-  | 'not_found'
-  | 'duplicate_id'
-  | 'invalid_id'
-  | 'type_locked'
-  | 'invalid_type'
-  | 'invalid_property'
-  | 'not_cloneable';
-
-export interface CommandError {
-  code: CommandErrorCode;
-  message: string;
-}
-
-export type CommandResult = { ok: true } | { ok: false; error: CommandError };
-
 export type CommandOutcome = { ok: true; next: EditorSnapshot } | { ok: false; error: CommandError };
-
-export interface ElementPatch {
-  id?: string;
-  name?: string;
-  type?: BpmnNodeType;
-  /** Merged into the current properties. A key set to `undefined` is removed. */
-  properties?: Record<string, unknown>;
-}
-
-export interface ConnectionPatch {
-  id?: string;
-  name?: string;
-  conditionExpression?: string;
-  isDefault?: boolean;
-}
-
-export interface ProcessPatch {
-  id?: string;
-  name?: string;
-  isExecutable?: boolean;
-  targetNamespace?: string;
-}
 
 const XML_ID_PATTERN = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
 
@@ -55,6 +20,8 @@ const PROPERTY_KEYS: Partial<Record<BpmnNodeType, string[]>> = {
   scheduleEvent: ['dateTime'],
   messageEvent: ['messageName'],
   callActivity: ['calledElement'],
+  parallelGateway: ['gatewayMode'],
+  inclusiveGateway: ['gatewayMode'],
 };
 
 function fail(code: CommandErrorCode, message: string): { ok: false; error: CommandError } {
@@ -155,6 +122,10 @@ export function updateElement(snapshot: EditorSnapshot, id: string, patch: Eleme
         'invalid_property',
         `"${unknownKey}" is not a property of ${getNodeDescriptor(nextType).label}.`,
       );
+    }
+    const mode = patch.properties.gatewayMode;
+    if ('gatewayMode' in patch.properties && !isGatewayMode(mode)) {
+      return fail('invalid_property', '"gatewayMode" must be "fork" or "join".');
     }
     nextProperties = { ...node.data.properties };
     for (const [key, value] of Object.entries(patch.properties)) {

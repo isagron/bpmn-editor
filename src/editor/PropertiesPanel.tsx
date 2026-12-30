@@ -8,6 +8,10 @@ import { Switch } from '@/components/ui/switch';
 import {
   describeIsoDuration,
   getNodeDescriptor,
+  canBeDefaultFlow,
+  hasGatewayMode,
+  storedGatewayMode,
+  type GatewayMode,
   isoToLocalInput,
   isPastDateTime,
   isValidIsoDuration,
@@ -24,6 +28,8 @@ interface PropertiesPanelProps {
   process: ProcessMeta;
   selectedNode: FlowBpmnNode | null;
   selectedEdge: FlowBpmnEdge | null;
+  /** Effective mode of the selected gateway, or of the gateway the selected flow leaves. */
+  gatewayMode?: GatewayMode | null;
   sourceNodeForEdge: FlowBpmnNode | null;
   existingIds: Set<string>;
   onUpdateProcess: (patch: ProcessPatch) => void;
@@ -53,6 +59,7 @@ export function PropertiesPanel({
   process,
   selectedNode,
   selectedEdge,
+  gatewayMode = null,
   sourceNodeForEdge,
   existingIds,
   onUpdateProcess,
@@ -111,6 +118,7 @@ export function PropertiesPanel({
               <NodePropertiesForm
                 key={selectedNode.id}
                 node={selectedNode}
+                gatewayMode={gatewayMode}
                 existingIds={existingIds}
                 onUpdate={onUpdateNode}
               />
@@ -119,6 +127,7 @@ export function PropertiesPanel({
                 key={selectedEdge.id}
                 edge={selectedEdge}
                 sourceNode={sourceNodeForEdge}
+                gatewayMode={gatewayMode}
                 existingIds={existingIds}
                 onUpdate={onUpdateEdge}
               />
@@ -229,10 +238,12 @@ function stringProperty(node: FlowBpmnNode, key: string): string {
 
 function NodePropertiesForm({
   node,
+  gatewayMode,
   existingIds,
   onUpdate,
 }: {
   node: FlowBpmnNode;
+  gatewayMode: GatewayMode | null;
   existingIds: Set<string>;
   onUpdate: PropertiesPanelProps['onUpdateNode'];
 }) {
@@ -259,6 +270,26 @@ function NodePropertiesForm({
         <div className="space-y-1">
           <Label>Host ref</Label>
           <p className="font-mono text-[11px] break-all text-[var(--text-secondary)]">{hostRef}</p>
+        </div>
+      )}
+
+      {hasGatewayMode(nodeType) && (
+        <div className="space-y-1.5">
+          <Label htmlFor="node-gateway-mode">Mode</Label>
+          <select
+            id="node-gateway-mode"
+            value={storedGatewayMode(node.data.properties) ?? ''}
+            onChange={(e) => setProperty('gatewayMode', e.target.value)}
+            className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 py-1 text-xs text-foreground shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {!storedGatewayMode(node.data.properties) && (
+              <option value="" disabled>
+                {gatewayMode ? `Inferred: ${gatewayMode}` : 'Choose a mode'}
+              </option>
+            )}
+            <option value="fork">Fork (splits the flow)</option>
+            <option value="join">Join (merges the flow)</option>
+          </select>
         </div>
       )}
 
@@ -383,16 +414,17 @@ function ScheduleFields({ dateTime, onChange }: { dateTime: string; onChange: (v
 function EdgePropertiesForm({
   edge,
   sourceNode,
+  gatewayMode,
   existingIds,
   onUpdate,
 }: {
   edge: FlowBpmnEdge;
   sourceNode: FlowBpmnNode | null;
+  gatewayMode: GatewayMode | null;
   existingIds: Set<string>;
   onUpdate: PropertiesPanelProps['onUpdateEdge'];
 }) {
-  const canBeDefault =
-    sourceNode?.type === 'exclusiveGateway' || sourceNode?.type === 'inclusiveGateway';
+  const canBeDefault = canBeDefaultFlow(sourceNode?.type, gatewayMode, edge.data?.isDefault);
 
   return (
     <>

@@ -1,8 +1,10 @@
 import { Handle, NodeResizeControl, Position, type NodeProps } from '@xyflow/react';
-import { AlertCircle, Layers } from 'lucide-react';
+import { Layers } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SUB_PROCESS_MIN_SIZE, SUB_PROCESS_TITLE_HEIGHT } from '@/model';
 import type { BpmnNodeData } from '../types';
+import { ErrorBadge } from './ErrorBadge';
+import { ConnectHandle } from './ConnectHandle';
 import { NodeActionMenu } from './NodeActionMenu';
 import { nodeAccentColor, nodeAccentSoft } from './nodeAccent';
 
@@ -13,7 +15,7 @@ import { nodeAccentColor, nodeAccentSoft } from './nodeAccent';
  */
 export function SubProcessNode({ id, data, selected, type }: NodeProps) {
   const nodeData = data as BpmnNodeData;
-  const hasError = Boolean(nodeData.error);
+  const hasError = Boolean(nodeData.errors?.length);
   const accent = nodeAccentColor(nodeData, type);
   const accentSoft = nodeAccentSoft(nodeData, type);
 
@@ -47,15 +49,11 @@ export function SubProcessNode({ id, data, selected, type }: NodeProps) {
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--text-primary)]">
           {nodeData.name || 'Inline Sub-Process'}
         </span>
-        {hasError && (
-          <span title={nodeData.error} className="shrink-0 text-[var(--danger)]">
-            <AlertCircle className="h-3.5 w-3.5" />
-          </span>
-        )}
+        <ErrorBadge errors={nodeData.errors} variant="inline" />
       </div>
 
       <Handle type="target" position={Position.Left} id="left" />
-      <Handle type="source" position={Position.Right} id="right" />
+      <ConnectHandle position={Position.Right} id="right" />
 
       <NodeResizeControl
         nodeId={id}

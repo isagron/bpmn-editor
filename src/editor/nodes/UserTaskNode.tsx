@@ -1,14 +1,16 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { motion } from 'framer-motion';
-import { AlertCircle, UserRound } from 'lucide-react';
+import { UserRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { BpmnNodeData } from '../types';
+import { ErrorBadge } from './ErrorBadge';
+import { ConnectHandle } from './ConnectHandle';
 import { NodeActionMenu } from './NodeActionMenu';
 import { nodeAccentColor, nodeAccentSoft } from './nodeAccent';
 
 export function UserTaskNode({ id, data, selected, type }: NodeProps) {
   const nodeData = data as BpmnNodeData;
-  const hasError = Boolean(nodeData.error);
+  const hasError = Boolean(nodeData.errors?.length);
   const accent = nodeAccentColor(nodeData, type);
   const accentSoft = nodeAccentSoft(nodeData, type);
 
@@ -45,11 +47,7 @@ export function UserTaskNode({ id, data, selected, type }: NodeProps) {
           <span className="truncate text-[13px] font-medium leading-snug text-[var(--text-primary)]">
             {nodeData.name || 'User Task'}
           </span>
-          {hasError && (
-            <span title={nodeData.error} className="shrink-0 text-[var(--danger)]">
-              <AlertCircle className="h-3.5 w-3.5" />
-            </span>
-          )}
+          <ErrorBadge errors={nodeData.errors} variant="inline" />
         </div>
         <div className="mt-0.5 truncate text-[11px] leading-tight text-[var(--text-secondary)]">
           User task · {id}
@@ -57,7 +55,7 @@ export function UserTaskNode({ id, data, selected, type }: NodeProps) {
       </div>
 
       <Handle type="target" position={Position.Left} id="left" />
-      <Handle type="source" position={Position.Right} id="right" />
+      <ConnectHandle position={Position.Right} id="right" />
     </motion.div>
   );
 }

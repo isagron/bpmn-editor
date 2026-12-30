@@ -3,6 +3,7 @@ import {
   getConverterByBpmnType,
   type EventDefinitionKind,
 } from '../bpmn/converters';
+import { hasGatewayMode, isGatewayMode } from '../model/gatewayMode';
 import { isCustomIconRef, customIconIdFromRef, isPaletteIconName } from './iconRegistry';
 import { isValidColorValue } from './colors';
 import { checkCustomIconSvg, isValidCustomIconId } from './customIcons';
@@ -160,6 +161,13 @@ export function validatePaletteConfig(
           ? `"${node.bpmnType}" is not a supported BPMN element type.`
           : `"${node.bpmnType}" with eventDefinition "${String(eventDefinition)}" is not a supported element type.`,
       );
+    }
+    if (node.gatewayMode !== undefined) {
+      if (!isGatewayMode(node.gatewayMode)) {
+        addError(`${path}.gatewayMode`, 'gatewayMode must be "fork" or "join".');
+      } else if (isNonEmptyString(node.bpmnType) && !hasGatewayMode(getConverterByBpmnType(node.bpmnType)?.nodeType)) {
+        addError(`${path}.gatewayMode`, 'gatewayMode applies only to inclusive and parallel gateways.');
+      }
     }
     checkIcon(node.icon, `${path}.icon`);
     if (node.defaultName !== undefined && typeof node.defaultName !== 'string') {

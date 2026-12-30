@@ -1,5 +1,5 @@
 import type { Edge, Node } from '@xyflow/react';
-import type { BpmnNodeProperties, BpmnNodeType, Point, ProcessMeta, Size } from '@/model';
+import type { BpmnNodeProperties, GatewayMode, BpmnNodeType, Point, ProcessMeta, Size, ValidationViolation } from '@/model';
 
 export interface BpmnNodeData extends Record<string, unknown> {
   name: string;
@@ -12,7 +12,10 @@ export interface BpmnNodeData extends Record<string, unknown> {
   accentColor?: string;
   /** Host identifier of the palette element this node was created from. */
   hostRef?: string;
-  error?: string;
+  /** Validation errors of this node, added for rendering only. */
+  errors?: ValidationViolation[];
+  /** Effective gateway mode, added for rendering only. */
+  gatewayMode?: GatewayMode | null;
 }
 
 export interface BpmnEdgeData extends Record<string, unknown> {
@@ -20,7 +23,10 @@ export interface BpmnEdgeData extends Record<string, unknown> {
   conditionExpression?: string;
   isDefault?: boolean;
   waypoints?: Point[];
-  onInsertNode?: (edgeId: string, nodeType: BpmnNodeType, name?: string) => void;
+  /** Added for rendering only: whether the canvas offers to make this the default flow. */
+  canBeDefault?: boolean;
+  /** Added for rendering only: whether the source gateway is selected. */
+  sourceSelected?: boolean;
 }
 
 export type FlowBpmnNode = Node<BpmnNodeData, BpmnNodeType>;

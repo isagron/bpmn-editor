@@ -1,58 +1,15 @@
-import { useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import {
   BaseEdge,
   EdgeLabelRenderer,
   getSmoothStepPath,
+  useStore,
   type EdgeProps,
 } from '@xyflow/react';
-import { Cog, GitBranch, GitFork, Plus, Split, UserRound } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { BpmnNodeType } from '@/model';
+import { FlowActionsContext } from '../flowActionsContext';
 import type { BpmnEdgeData } from '../types';
-
-const INSERT_OPTIONS: Array<{
-  type: BpmnNodeType;
-  label: string;
-  colorVar: string;
-  softVar: string;
-  Icon: typeof Cog;
-}> = [
-  {
-    type: 'serviceTask',
-    label: 'Service Task',
-    colorVar: 'var(--node-service)',
-    softVar: 'var(--node-service-soft)',
-    Icon: Cog,
-  },
-  {
-    type: 'userTask',
-    label: 'User Task',
-    colorVar: 'var(--node-user)',
-    softVar: 'var(--node-user-soft)',
-    Icon: UserRound,
-  },
-  {
-    type: 'exclusiveGateway',
-    label: 'Decision',
-    colorVar: 'var(--node-decision)',
-    softVar: 'var(--node-decision-soft)',
-    Icon: GitBranch,
-  },
-  {
-    type: 'parallelGateway',
-    label: 'Parallel',
-    colorVar: 'var(--node-parallel)',
-    softVar: 'var(--node-parallel-soft)',
-    Icon: GitFork,
-  },
-  {
-    type: 'inclusiveGateway',
-    label: 'Multi Router',
-    colorVar: 'var(--node-router)',
-    softVar: 'var(--node-router-soft)',
-    Icon: Split,
-  },
-];
 
 export function SequenceFlowEdge({
   id,
@@ -67,8 +24,26 @@ export function SequenceFlowEdge({
   data,
 }: EdgeProps) {
   const edgeData = (data ?? {}) as BpmnEdgeData;
+  const actions = useContext(FlowActionsContext);
   const [hovered, setHovered] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearHide = () => {
+    if (hideTimer.current) {
+      clearTimeout(hideTimer.current);
+      hideTimer.current = null;
+    }
+  };
+  const show = () => {
+    clearHide();
+    setHovered(true);
+  };
+  const scheduleHide = () => {
+    clearHide();
+    // Brief delay so the pointer can move from the line onto the control.
+    hideTimer.current = setTimeout(() => setHovered(false), 150);
+  };
+  useEffect(() => clearHide, []);
 
   const [edgePath, labelX, labelY] = getSmoothStepPath({
     sourceX,
@@ -80,115 +55,97 @@ export function SequenceFlowEdge({
     borderRadius: 12,
   });
 
-  const isHighlighted = selected || hovered || menuOpen;
+  const isHighlighted = Boolean(selected || hovered);
+  const isDefault = Boolean(edgeData.isDefault);
   const conditionText = edgeData.name || edgeData.conditionExpression;
+  const hasLabel = Boolean(conditionText || isDefault);
+  const showDefaultControl =
+    Boolean(actions && edgeData.canBeDefault) &&
+    (isHighlighted || (Boolean(edgeData.sourceSelected) && !isDefault));
+  // Keep the control at a readable size at any zoom, like the node menu.
+  const zoom = useStore((s) => (showDefaultControl ? s.transform[2] : 1));
+  const controlTitle = isDefault ? 'Remove as default flow' : 'Set as default flow';
 
   return (
     <>
-      {/* Invisible wide hit-area for easier hover/selection */}
-      <path
-        d={edgePath}
-        fill="none"
-        stroke="transparent"
-        strokeWidth={18}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-      />
-
-      <BaseEdge
-        id={id}
-        path={edgePath}
-        markerEnd={markerEnd}
-        style={{
-          stroke: isHighlighted ? 'var(--accent)' : 'var(--edge-stroke)',
-          strokeWidth: isHighlighted ? 2.25 : 1.75,
-          transition: 'stroke 150ms ease, stroke-width 150ms ease',
-        }}
-      />
-
-      <EdgeLabelRenderer>
-        <div
+      {/* BaseEdge draws a wide invisible hit-area on top, so hover is tracked on the group. */}
+      <g onMouseEnter={show} onMouseLeave={scheduleHide}>
+        <BaseEdge
+          id={id}
+          path={edgePath}
+          markerEnd={markerEnd}
           style={{
-            transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
+            stroke: isHighlighted ? 'var(--accent)' : 'var(--edge-stroke)',
+            strokeWidth: isHighlighted ? 2.25 : 1.75,
+            transition: 'stroke 150ms ease, stroke-width 150ms ease',
           }}
-          className="nodrag nopan pointer-events-auto absolute flex flex-col items-center gap-1"
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => {
-            setHovered(false);
-            setMenuOpen(false);
-          }}
-        >
-          {/* Condition / default pills */}
-          {(conditionText || edgeData.isDefault) && (
-            <div className="flex items-center gap-1">
-              {edgeData.isDefault && (
-                <span className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] shadow-2xs">
-                  default
-                </span>
-              )}
-              {conditionText && (
-                <span
-                  className={cn(
-                    'max-w-[160px] truncate rounded-full border bg-[var(--surface)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--text-primary)] shadow-2xs',
-                    isHighlighted ? 'border-[var(--accent)]' : 'border-[var(--border)]',
-                  )}
-                  title={conditionText}
-                >
-                  {conditionText}
-                </span>
-              )}
-            </div>
-          )}
+        />
+      </g>
 
-          {/* Midpoint "+" button to insert a node */}
-          {edgeData.onInsertNode && (
-            <div className="relative">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMenuOpen((v) => !v);
-                }}
-                title="Insert node here"
-                className={cn(
-                  'flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] shadow-xs transition-all hover:scale-110 hover:border-[var(--accent)] hover:bg-[var(--accent)] hover:text-white',
-                  isHighlighted ? 'opacity-100 scale-100' : 'opacity-0 scale-90',
+      {(hasLabel || showDefaultControl) && (
+        <EdgeLabelRenderer>
+          <div
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
+            }}
+            className={cn('nodrag nopan pointer-events-auto absolute', showDefaultControl && 'z-[1001]')}
+            onMouseEnter={show}
+            onMouseLeave={scheduleHide}
+          >
+            {/* Condition / default pills */}
+            {hasLabel && (
+              <div className="flex cursor-pointer items-center gap-1" onClick={() => actions?.select(id)}>
+                {isDefault && (
+                  <span className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] shadow-2xs">
+                    default
+                  </span>
                 )}
-              >
-                <Plus className="h-3 w-3" />
-              </button>
+                {conditionText && (
+                  <span
+                    className={cn(
+                      'max-w-[160px] truncate rounded-full border bg-[var(--surface)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--text-primary)] shadow-2xs',
+                      isHighlighted ? 'border-[var(--accent)]' : 'border-[var(--border)]',
+                    )}
+                    title={conditionText}
+                  >
+                    {conditionText}
+                  </span>
+                )}
+              </div>
+            )}
 
-              {menuOpen && (
-                <div className="absolute top-6 left-1/2 z-50 w-40 -translate-x-1/2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg">
-                  <div className="px-2 py-1 text-[10px] font-medium text-[var(--text-muted)]">
-                    Insert step
-                  </div>
-                  {INSERT_OPTIONS.map(({ type, label, colorVar, softVar, Icon }) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setMenuOpen(false);
-                        edgeData.onInsertNode?.(id, type);
-                      }}
-                      className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
-                    >
-                      <span
-                        className="flex h-5 w-5 items-center justify-center rounded-md"
-                        style={{ backgroundColor: softVar, color: colorVar }}
-                      >
-                        <Icon className="h-3 w-3" />
-                      </span>
-                      <span>{label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </EdgeLabelRenderer>
+            {/* Hangs below the label so the label stays in place. */}
+            {showDefaultControl && (
+              <div
+                className={cn('bpmn-flow-control absolute left-1/2', hasLabel ? 'top-full pt-1' : 'top-1/2')}
+                style={{
+                  transformOrigin: '0 0',
+                  transform: `scale(${1 / zoom}) translate(-50%, ${hasLabel ? '0' : '-50%'})`,
+                }}
+              >
+                <button
+                  type="button"
+                  title={controlTitle}
+                  aria-label={controlTitle}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    actions?.setDefault(id, !isDefault);
+                  }}
+                  className={cn(
+                    'flex h-6 cursor-pointer items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-[11px] font-medium whitespace-nowrap text-[var(--text-secondary)] shadow-md transition-colors',
+                    isDefault
+                      ? 'hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]'
+                      : 'hover:border-[var(--accent)] hover:bg-[var(--accent)] hover:text-white',
+                  )}
+                >
+                  {isDefault ? <X className="h-3 w-3" /> : <Check className="h-3 w-3" />}
+                  {isDefault ? 'Remove default' : 'Set default'}
+                </button>
+              </div>
+            )}
+          </div>
+        </EdgeLabelRenderer>
+      )}
     </>
   );
 }

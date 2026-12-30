@@ -1,6 +1,6 @@
 /**
  * Colors in a palette are either a design token name (R3.6, for example `node-service`)
- * or a hex value. Tokens resolve to the CSS variables defined in `src/index.css`.
+ * or a hex value. Tokens resolve to the CSS variables defined in `src/editor/styles.css`.
  */
 export const COLOR_TOKENS = [
   'accent',

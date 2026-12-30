@@ -140,6 +140,19 @@ export function absolutePositionOf(node: FlowBpmnNode, byId: Map<string, FlowBpm
   return { x, y };
 }
 
+/** Absolute center of a node, or null when no node has that id. */
+export function centerOfNode(nodes: FlowBpmnNode[], id: string): Point | null {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const node = byId.get(id);
+  if (!node) return null;
+  const position = absolutePositionOf(node, byId);
+  const size = node.data.size ?? getNodeDescriptor((node.type ?? 'serviceTask') as BpmnNodeType).defaultSize;
+  return {
+    x: position.x + (node.measured?.width ?? size.width) / 2,
+    y: position.y + (node.measured?.height ?? size.height) / 2,
+  };
+}
+
 export function flowToDiagram(
   process: ProcessMeta,
   nodes: FlowBpmnNode[],

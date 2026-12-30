@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useMemo, useState } from 'react';
+import { useEditorKeyDown } from './keyboardScope';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Maximize2, Moon, Plus, Search, Sun, type LucideIcon } from 'lucide-react';
 import { getNodeDescriptor } from '@/model';
@@ -16,6 +17,9 @@ interface CommandPaletteProps {
   onOpenCreateAction: () => void;
   onFitView: () => void;
   onToggleDarkMode: () => void;
+  showAddNode?: boolean;
+  showAddElement?: boolean;
+  showTheme?: boolean;
 }
 
 export function CommandPalette({
@@ -28,6 +32,9 @@ export function CommandPalette({
   onOpenCreateAction,
   onFitView,
   onToggleDarkMode,
+  showAddNode = true,
+  showAddElement = true,
+  showTheme = true,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -40,7 +47,7 @@ export function CommandPalette({
   }, [open]);
 
   const commands = useMemo(() => {
-    const elementEntries = elements.map((element) => ({
+    const elementEntries = (showAddNode ? elements : []).map((element) => ({
       id: `element-${element.id}`,
       label: `Add ${element.label}`,
       description: `${getNodeDescriptor(element.nodeType).label} from the palette`,
@@ -55,18 +62,20 @@ export function CommandPalette({
     }));
 
     const utilityEntries = [
-      {
-        id: 'create-action',
-        label: 'New Action in palette...',
-        description: 'Add a reusable action to the Actions folder',
-        colorVar: 'var(--accent)',
-        softVar: 'var(--accent-soft)',
-        Icon: Plus,
-        run: () => {
-          onClose();
-          onOpenCreateAction();
-        },
-      },
+      ...(showAddElement
+        ? [{
+            id: 'create-action',
+            label: 'New Action in palette...',
+            description: 'Add a reusable action to the Actions folder',
+            colorVar: 'var(--accent)',
+            softVar: 'var(--accent-soft)',
+            Icon: Plus,
+            run: () => {
+              onClose();
+              onOpenCreateAction();
+            },
+          }]
+        : []),
       {
         id: 'fit-view',
         label: 'Fit canvas to view',
@@ -79,18 +88,20 @@ export function CommandPalette({
           onClose();
         },
       },
-      {
-        id: 'toggle-theme',
-        label: darkMode ? 'Switch to Light mode' : 'Switch to Dark mode',
-        description: 'Toggle color theme',
-        colorVar: 'var(--text-secondary)',
-        softVar: 'var(--surface-subtle)',
-        Icon: darkMode ? Sun : Moon,
-        run: () => {
-          onToggleDarkMode();
-          onClose();
-        },
-      },
+      ...(showTheme
+        ? [{
+            id: 'toggle-theme',
+            label: darkMode ? 'Switch to Light mode' : 'Switch to Dark mode',
+            description: 'Toggle color theme',
+            colorVar: 'var(--text-secondary)',
+            softVar: 'var(--surface-subtle)',
+            Icon: darkMode ? Sun : Moon,
+            run: () => {
+              onToggleDarkMode();
+              onClose();
+            },
+          }]
+        : []),
     ];
 
     const all = [...elementEntries, ...utilityEntries];
@@ -111,34 +122,33 @@ export function CommandPalette({
     onFitView,
     onToggleDarkMode,
     onClose,
+    showAddNode,
+    showAddElement,
+    showTheme,
   ]);
 
   useEffect(() => {
     setActiveIndex(0);
   }, [query]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setActiveIndex((i) => (commands.length ? (i + 1) % commands.length : 0));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setActiveIndex((i) =>
-          commands.length ? (i - 1 + commands.length) % commands.length : 0,
-        );
-      } else if (e.key === 'Enter' && commands[activeIndex]) {
-        e.preventDefault();
-        commands[activeIndex].run();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, commands, activeIndex, onClose]);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useEditorKeyDown(overlayRef, open, (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((i) => (commands.length ? (i + 1) % commands.length : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((i) =>
+        commands.length ? (i - 1 + commands.length) % commands.length : 0,
+      );
+    } else if (e.key === 'Enter' && commands[activeIndex]) {
+      e.preventDefault();
+      commands[activeIndex].run();
+    }
+  });
 
   return (
     <AnimatePresence>
@@ -148,8 +158,9 @@ export function CommandPalette({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
+          ref={overlayRef}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[14vh] backdrop-blur-[2px]"
+          className="absolute inset-0 z-50 flex items-start justify-center bg-black/40 pt-[14cqh] backdrop-blur-[2px]"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.97, y: -6 }}

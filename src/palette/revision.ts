@@ -7,8 +7,9 @@ import { isPaletteFolder, type PaletteConfig, type PaletteElement, type PaletteN
  *
  * Revision 1: Inputs, Events, Flow Control and Actions as first shipped.
  * Revision 2: Timer, Schedule and Message events, Nested Workflow and Inline Sub-Process.
+ * Revision 3: separate fork and join entries for gateways.
  */
-export const PALETTE_REVISION = 2;
+export const PALETTE_REVISION = 3;
 
 /** Elements added in revision 2. Only these are merged into saved palettes. */
 export const REVISION_2_ELEMENT_IDS: readonly string[] = [
@@ -53,4 +54,40 @@ export function addRevision2Elements(saved: PaletteConfig, builtIn: PaletteConfi
     next = addElementToFolder(next, folderId, element);
   }
   return next;
+}
+
+const REVISION_3_GATEWAYS = [
+  { id: 'parallel', oldLabel: 'Parallel' },
+  { id: 'multi-router', oldLabel: 'Multi Router' },
+];
+
+/**
+ * Turns each built-in gateway entry into its fork entry and adds the join entry after it.
+ * An entry the user removed stays removed.
+ */
+export function addRevision3Elements(saved: PaletteConfig, builtIn: PaletteConfig): PaletteConfig {
+  const ids = collectPaletteIds(saved);
+  const find = (id: string) => findElementsById(builtIn.categories, new Set([id]))[0]?.element;
+
+  const upgrade = (nodes: PaletteNode[]): PaletteNode[] =>
+    nodes.flatMap((node): PaletteNode[] => {
+      if (isPaletteFolder(node)) return [{ ...node, children: upgrade(node.children) }];
+      const entry = REVISION_3_GATEWAYS.find((g) => g.id === node.id);
+      const fork = entry && find(entry.id);
+      const joinEntry = entry && find(`${entry.id}-join`);
+      if (!entry || !fork || !joinEntry || node.bpmnType !== fork.bpmnType || node.gatewayMode) return [node];
+      const upgraded: PaletteElement = {
+        ...node,
+        label: node.label === entry.oldLabel ? fork.label : node.label,
+        gatewayMode: 'fork',
+      };
+      if (ids.has(joinEntry.id)) return [upgraded];
+      ids.add(joinEntry.id);
+      return [upgraded, { ...joinEntry }];
+    });
+
+  return {
+    ...saved,
+    categories: saved.categories.map((category) => ({ ...category, children: upgrade(category.children) })),
+  };
 }

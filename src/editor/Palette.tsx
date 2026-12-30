@@ -23,6 +23,11 @@ import {
 import { IconGlyph } from './icons/IconGlyph';
 import { cn } from '@/lib/utils';
 import type { CustomIconLibrary } from '@/palette';
+import { ActionMenu } from './ActionMenu';
+import { filterPaletteNodes } from './connectedElement';
+import type { ResolvedEditorAction } from './hostActions';
+
+const NO_ACTIONS: ResolvedEditorAction[] = [];
 
 interface PaletteProps {
   /** Resolved palette tree (root categories), already color-inherited. */
@@ -36,6 +41,15 @@ interface PaletteProps {
   onRemoveElement: (elementId: string) => void;
   onImportPalette: () => void;
   onExportPalette: () => void;
+  showAddElement?: boolean;
+  showImportPalette?: boolean;
+  showExportPalette?: boolean;
+  showAddCategory?: boolean;
+  /** Host actions in the header menu. */
+  actions?: ResolvedEditorAction[];
+  /** Host actions in the menu of every folder. */
+  categoryActions?: ResolvedEditorAction[];
+  onAction?: (action: ResolvedEditorAction, folder?: ResolvedPaletteFolder) => void;
   /** True after palette edits that have not been exported yet. */
   paletteDirty: boolean;
   /** Errors from the last palette import, shown until dismissed (AC3.2). */
@@ -43,35 +57,7 @@ interface PaletteProps {
   onDismissErrors: () => void;
 }
 
-/** Keeps folders whose label or descendants match. A folder that matches keeps all children. */
-function filterNodes(nodes: ResolvedPaletteNode[], q: string): ResolvedPaletteNode[] {
-  if (!q) return nodes;
-  const result: ResolvedPaletteNode[] = [];
-  for (const node of nodes) {
-    if (node.kind === 'folder') {
-      if (node.label.toLowerCase().includes(q)) {
-        result.push(node);
-        continue;
-      }
-      const children = filterNodes(node.children, q);
-      if (children.length > 0) result.push({ ...node, children });
-      continue;
-    }
-    if (matchesElement(node, q)) result.push(node);
-  }
-  return result;
-}
-
-function matchesElement(element: ResolvedPaletteElement, q: string): boolean {
-  const typeLabel = getNodeDescriptor(element.nodeType).label.toLowerCase();
-  return (
-    element.label.toLowerCase().includes(q) ||
-    typeLabel.includes(q) ||
-    (element.defaultName ?? '').toLowerCase().includes(q)
-  );
-}
-
-function IconTile({
+export function IconTile({
   icon,
   color,
   library,
@@ -104,6 +90,13 @@ export function Palette({
   onRemoveElement,
   onImportPalette,
   onExportPalette,
+  showAddElement = true,
+  showImportPalette = true,
+  showExportPalette = true,
+  showAddCategory = true,
+  actions = NO_ACTIONS,
+  categoryActions = NO_ACTIONS,
+  onAction,
   paletteDirty,
   errors,
   onDismissErrors,
@@ -113,7 +106,7 @@ export function Palette({
   const [closedFolders, setClosedFolders] = useState<Set<string>>(() => new Set());
 
   const q = query.trim().toLowerCase();
-  const visible = useMemo(() => filterNodes(categories, q), [categories, q]);
+  const visible = useMemo(() => filterPaletteNodes(categories, q), [categories, q]);
   const allElements = useMemo(() => flattenPaletteElements(categories), [categories]);
 
   const toggleFolder = (id: string) => {
@@ -133,6 +126,9 @@ export function Palette({
     event.dataTransfer.setData('application/bpmn-node-color', element.color);
     if (element.hostRef) {
       event.dataTransfer.setData('application/bpmn-host-ref', element.hostRef);
+    }
+    if (element.gatewayMode) {
+      event.dataTransfer.setData('application/bpmn-gateway-mode', element.gatewayMode);
     }
     event.dataTransfer.effectAllowed = 'move';
   };
@@ -245,15 +241,26 @@ export function Palette({
                 {node.label}
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => onOpenAddElement(node.id)}
-              title={`Add element to ${node.label}`}
-              className="flex h-5 shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1.5 text-[10px] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
-            >
-              <Plus className="h-3 w-3" />
-              Add
-            </button>
+            <div className="flex shrink-0 items-center gap-0.5">
+              {showAddElement && (
+                <button
+                  type="button"
+                  onClick={() => onOpenAddElement(node.id)}
+                  title={`Add element to ${node.label}`}
+                  className="flex h-5 shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1.5 text-[10px] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
+                >
+                  <Plus className="h-3 w-3" />
+                  Add
+                </button>
+              )}
+              <ActionMenu
+                title={`Actions for ${node.label}`}
+                actions={categoryActions}
+                library={library}
+                onSelect={(action) => onAction?.(action, node)}
+                className="h-5 w-5"
+              />
+            </div>
           </div>
 
           {isOpen && (
@@ -274,27 +281,37 @@ export function Palette({
       <div className="flex items-center justify-between px-3.5 pt-3 pb-2">
         <span className="text-xs font-semibold text-[var(--text-primary)]">Nodes</span>
         <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={onImportPalette}
-            title="Import palette JSON"
-            aria-label="Import palette JSON"
-            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
-          >
-            <FileUp className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onExportPalette}
-            title={paletteDirty ? 'Export palette JSON (unsaved changes)' : 'Export palette JSON'}
-            aria-label="Export palette JSON"
-            className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
-          >
-            <FileDown className="h-3.5 w-3.5" />
-            {paletteDirty && (
-              <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
-            )}
-          </button>
+          {showImportPalette && (
+            <button
+              type="button"
+              onClick={onImportPalette}
+              title="Import palette JSON"
+              aria-label="Import palette JSON"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <FileUp className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {showExportPalette && (
+            <button
+              type="button"
+              onClick={onExportPalette}
+              title={paletteDirty ? 'Export palette JSON (unsaved changes)' : 'Export palette JSON'}
+              aria-label="Export palette JSON"
+              className="relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              {paletteDirty && (
+                <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+              )}
+            </button>
+          )}
+          <ActionMenu
+            title="Palette actions"
+            actions={actions}
+            library={library}
+            onSelect={(action) => onAction?.(action)}
+          />
           <button
             type="button"
             onClick={() => setCollapsed(true)}
@@ -327,7 +344,7 @@ export function Palette({
           renderNodes(visible, 0)
         )}
 
-        {!q && (
+        {!q && showAddCategory && (
           <button
             type="button"
             onClick={onOpenAddCategory}

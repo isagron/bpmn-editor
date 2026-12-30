@@ -1,4 +1,4 @@
-import type { BpmnNodeProperties, BpmnNodeType, Point, ProcessMeta, Size } from '@/model';
+import type { BpmnNodeProperties, GatewayMode, BpmnNodeType, Point, ProcessMeta, Size } from '@/model';
 
 export const CANVAS_EVENT_TYPES = [
   'element.added',
@@ -17,6 +17,7 @@ export const CANVAS_EVENT_TYPES = [
   'history.undo',
   'history.redo',
   'history.changed',
+  'action.triggered',
 ] as const;
 
 export type CanvasEventType = (typeof CANVAS_EVENT_TYPES)[number];
@@ -37,6 +38,11 @@ export interface ElementSnapshot {
   size: Size;
   properties: BpmnNodeProperties;
   parentId?: string;
+  /**
+   * Effective mode of an inclusive or parallel gateway: the stored `properties.gatewayMode`,
+   * or the one inferred from its flows. Null when undetermined. Absent on other elements.
+   */
+  gatewayMode?: GatewayMode | null;
 }
 
 export interface ConnectionSnapshot {
@@ -63,12 +69,30 @@ export interface ElementRemovedDetail {
   element: ElementSnapshot;
 }
 
+/** One end of an added or removed connection, as it is after the whole transaction. */
+export interface ConnectionEndpoint {
+  /** The element after the transaction, or its last state when the transaction removed it. */
+  element: ElementSnapshot;
+  /** True when the same transaction removed this element. */
+  removed: boolean;
+  /** Ids of the connections that end at this element. Empty when it was removed. */
+  incoming: string[];
+  /** Ids of the connections that start at this element. Empty when it was removed. */
+  outgoing: string[];
+}
+
 export interface ConnectionAddedDetail {
   connection: ConnectionSnapshot;
+  /** Null only when the diagram has no element with that id. */
+  source: ConnectionEndpoint | null;
+  target: ConnectionEndpoint | null;
 }
 
 export interface ConnectionRemovedDetail {
   connection: ConnectionSnapshot;
+  /** Null only when the diagram has no element with that id. */
+  source: ConnectionEndpoint | null;
+  target: ConnectionEndpoint | null;
 }
 
 export interface ElementMovedDetail {
@@ -147,6 +171,19 @@ export interface HistoryChangedDetail {
   canRedo: boolean;
 }
 
+/** An editor menu that can hold host actions. */
+export type EditorMenu = 'palette' | 'category' | 'toolbar';
+
+export interface ActionTriggeredDetail {
+  /** The action's `id`, or its label when it has none. */
+  actionId: string;
+  label: string;
+  menu: EditorMenu;
+  /** Id and label of the palette category. Only present when `menu` is `category`. */
+  categoryId?: string;
+  categoryLabel?: string;
+}
+
 export type CanvasEventDetail =
   | ElementAddedDetail
   | ElementRemovedDetail
@@ -162,7 +199,8 @@ export type CanvasEventDetail =
   | ProcessPropertiesChangedDetail
   | SelectionChangedDetail
   | HistoryEntriesDetail
-  | HistoryChangedDetail;
+  | HistoryChangedDetail
+  | ActionTriggeredDetail;
 
 export interface CanvasEventBase {
   id: string;
@@ -187,6 +225,7 @@ export type CanvasEvent =
   | (CanvasEventBase & { type: 'selection.changed'; detail: SelectionChangedDetail })
   | (CanvasEventBase & { type: 'history.undo'; detail: HistoryEntriesDetail })
   | (CanvasEventBase & { type: 'history.redo'; detail: HistoryEntriesDetail })
-  | (CanvasEventBase & { type: 'history.changed'; detail: HistoryChangedDetail });
+  | (CanvasEventBase & { type: 'history.changed'; detail: HistoryChangedDetail })
+  | (CanvasEventBase & { type: 'action.triggered'; detail: ActionTriggeredDetail });
 
 export type CanvasEventHandler = (event: CanvasEvent) => void;

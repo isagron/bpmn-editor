@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import type { ValidationViolation } from '@/model';
 
 interface ValidationPanelProps {
@@ -18,7 +18,7 @@ export function ValidationPanel({ open, violations, onClose, onSelect }: Validat
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.16, ease: 'easeOut' }}
-          className="absolute top-3 right-3 z-30 flex max-h-[60vh] w-80 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xl"
+          className="absolute top-3 right-3 z-30 flex max-h-[60cqh] w-80 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xl"
         >
           <div className="flex items-center justify-between border-b border-[var(--border)] px-3.5 py-2.5">
             <div>
@@ -50,16 +50,19 @@ export function ValidationPanel({ open, violations, onClose, onSelect }: Validat
                 <button
                   key={`${v.ruleId}-${v.elementId}-${index}`}
                   type="button"
-                  onClick={() => onSelect(v.elementId)}
-                  className="flex w-full cursor-pointer flex-col gap-0.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-[var(--surface-subtle)]"
+                  disabled={v.elementId === undefined}
+                  onClick={() => v.elementId !== undefined && onSelect(v.elementId)}
+                  className="flex w-full cursor-pointer flex-col gap-0.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-[var(--surface-subtle)] disabled:cursor-default disabled:hover:bg-transparent"
                 >
-                  <span className="flex items-center gap-2 text-[11px] font-semibold text-[var(--danger)]">
-                    {v.ruleId}
-                    <span className="truncate font-mono font-normal text-[var(--text-muted)]">
-                      {v.elementId}
+                  <span className="flex items-start gap-2 text-xs text-[var(--text-primary)]">
+                    <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0 text-[var(--danger)]" />
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="break-words">{v.message}</span>
+                      <span className="truncate font-mono text-[11px] text-[var(--text-muted)]">
+                        {v.elementId ?? 'Workflow'}
+                      </span>
                     </span>
                   </span>
-                  <span className="text-xs text-[var(--text-primary)]">{v.message}</span>
                 </button>
               ))
             )}
@@ -67,5 +70,31 @@ export function ValidationPanel({ open, violations, onClose, onSelect }: Validat
         </motion.aside>
       )}
     </AnimatePresence>
+  );
+}
+
+/** Shows workflow errors on the canvas when the Validate button is hidden. */
+export function WorkflowErrorsIndicator({
+  violations,
+  onOpen,
+}: {
+  violations: ValidationViolation[];
+  onOpen: () => void;
+}) {
+  if (violations.length === 0) return null;
+  const more = violations.length - 1;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title={violations.map((v) => v.message).join('\n')}
+      className="absolute top-3 right-3 z-20 flex max-w-80 cursor-pointer items-start gap-2 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3 py-2 text-left text-xs text-[var(--danger)] shadow-md"
+    >
+      <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" />
+      <span>
+        {violations[0].message}
+        {more > 0 && ` (+${more} more)`}
+      </span>
+    </button>
   );
 }

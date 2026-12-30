@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEditorKeyDown } from './keyboardScope';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -44,17 +45,13 @@ export function AddCategoryModal({ open, library, onAddCustomIcon, onClose, onCo
     }
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useEditorKeyDown(overlayRef, open, (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+    }
+  });
 
   const applyHex = () => {
     const value = hexDraft.trim();
@@ -86,8 +83,9 @@ export function AddCategoryModal({ open, library, onAddCustomIcon, onClose, onCo
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
+          ref={overlayRef}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[10vh] backdrop-blur-[2px]"
+          className="absolute inset-0 z-50 flex items-start justify-center bg-black/40 pt-[10cqh] backdrop-blur-[2px]"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.97, y: -6 }}
@@ -95,7 +93,7 @@ export function AddCategoryModal({ open, library, onAddCustomIcon, onClose, onCo
             exit={{ opacity: 0, scale: 0.97, y: -6 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl"
+            className="max-h-[80cqh] w-full max-w-md overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
               <div>

@@ -6,14 +6,16 @@ A modern, browser-only workflow builder built with **React Flow**, **bpmn-moddle
 
 - **Elements**: Start Event, End Event, Service Task, User Task, Exclusive Gateway, Parallel Gateway, Multi Router (inclusive gateway), Timer, Schedule and Message events, Nested Workflow (call activity), Inline Sub-Process (frame), and Sequence Flows.
 - **Palette**: Configured by a JSON document (folders and elements, color inheritance, custom SVG icons up to 20 KB). Import and export it from the palette panel, and add elements or categories there.
-- **Validation**: The Validate action lists rule violations (V1 to V5, V7, V9, V10, see `fsd/epic_1_requirements.md`; V11 and V12 for host refs, see `fsd/epic-data-flow.md`). Connections that break V1 to V4, or that cross a sub-process boundary, are rejected when they are drawn.
-- **Canvas**: Drag-and-drop palette with search, `Cmd+K` command palette, inline `+` edge insertion, move, connect, delete, snap-to-grid, minimap, zoom/fit, and undo/redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z`).
+- **Validation**: The editor validates after every change, marks invalid elements and lists all issues under Validate. Clicking the mark on an element lists that element's issues. The host can configure rules per element type and for the whole workflow (see "Validation" below and `fsd/epic-validations.md`).
+- **Canvas**: Drag-and-drop palette with search, `Cmd+K` command palette, add a connected element from the `+` button on any element, set a gateway's default flow directly on the canvas, move, connect, delete, snap-to-grid, minimap, zoom/fit, and undo/redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z`).
 - **Connection rules**: Smooth-step edges; prevents incoming flows to Start Events, outgoing flows from End Events, self-loops, and flows that cross an inline sub-process boundary.
+- **Add connected elements**: Hover over or select an element to see its `+` button. Click it, open a category or search, and pick a palette element to add it on that side with a connection. The element keeps the palette entry's name, color, `hostRef` and gateway mode, and stays inside the same sub-process, which grows when needed. Both are one undo step and one change notification. Drag from the same button to connect to an existing element.
 - **Properties panel**:
   - Process: `id`, `name`, `isExecutable`.
   - All elements: `id` (with inline validation), `name`.
   - Timer: ISO 8601 `duration` with a readable preview. Schedule: `date-time` picker that stores an ISO 8601 value with its time-zone offset. Message: required `message name`, shared by events with the same name.
   - Nested Workflow: required `called process ID`.
+  - Parallel Gateway and Multi Router: fork or join mode, also switchable from the menu above the element.
   - Sequence Flow: `conditionExpression` and `default` flow toggle on Exclusive Gateways and Multi Routers.
 - **Import / Export**: Imports and exports standard BPMN 2.0 XML including BPMNDI shapes and waypoints, with lossless round-tripping.
 - **Themes**: Light and dark mode driven by CSS variable design tokens (see `DESIGN.md`).
@@ -37,6 +39,14 @@ Build for production:
 npm run build
 ```
 
+Build the embeddable library:
+
+```bash
+npm run build:lib
+```
+
+This writes an npm package to `dist-lib/` with the JavaScript bundle, a scoped stylesheet and type declarations. React and React DOM come from the host; all other dependencies are bundled. Install it from a host app with `npm install /path/to/bpmn-editor/dist-lib`.
+
 ## Architecture
 
 The codebase is split into three decoupled layers so that BPMN XML parsing/serialization has no React dependency and new element types can be added cleanly:
@@ -47,6 +57,9 @@ src/
 │   ├── types.ts        # BpmnDiagram, BpmnNode, BpmnEdge, ProcessMeta
 │   ├── registry.ts     # NODE_TYPE_REGISTRY (metadata, sizes, ID prefixes, connection flags)
 │   ├── validation.ts   # Connection rules (validateConnection) and diagram rules (validateDiagram)
+│   ├── validationConfig.ts # Host validation configuration and defaults
+│   ├── gatewayMode.ts  # Fork and join modes
+│   ├── graphRules.ts   # Reachability and loop detection
 │   ├── subProcess.ts   # Inline sub-process helpers (default frame, frame hit testing)
 │   └── timeValues.ts   # ISO 8601 durations and date-time conversions
 │
@@ -68,12 +81,15 @@ src/
 │   ├── Toolbar.tsx         # Inline process title, New, Import/Export XML, Validate, Theme
 │   ├── CanvasControls.tsx  # Floating bottom-left zoom/fit/grid/undo/redo controls
 │   ├── commands.ts         # Pure diagram edits shared by the panel and host commands (error codes)
+│   ├── validationState.ts  # Published validation state and change notifications
 │   ├── historyModel.ts     # Pure undo timeline: diagram states plus recorded host changes
 │   ├── useHistory.ts       # React wrapper around the history model (synchronous reads)
 │   ├── commitRegistry.ts   # Debounced panel edits; flushed before undo, redo, commands, export
+│   ├── connectedElement.ts # Filtering and placement for elements added from the "+" button
+│   ├── AddConnectedElementMenu.tsx # Categorized element menu opened by the "+" button
 │   ├── nodes/              # Workflow node components, including the sub-process frame
 │   ├── icons/              # Icon library: Lucide names, custom SVG masks, icon picker
-│   └── edges/              # Smooth-step SequenceFlowEdge with inline "+" insertion
+│   └── edges/              # Smooth-step SequenceFlowEdge with a default flow control
 │
 ├── events/         # Canvas event catalog, bus, snapshots and the change diff (no React)
 │
@@ -94,8 +110,8 @@ Full requirements: `fsd/epic-data-flow.md` (identity, events, commands, undo) an
 
 ```tsx
 import { useEffect, useRef } from 'react';
-import { BpmnEditor, type BpmnEditorHandle } from './editor';
-import type { PaletteConfig } from './palette';
+import { BpmnEditor, type BpmnEditorHandle, type PaletteConfig } from 'bpmn-editor';
+import 'bpmn-editor/style.css';
 
 export function HostApp({ palette }: { palette: PaletteConfig }) {
   const editorRef = useRef<BpmnEditorHandle>(null);
@@ -110,23 +126,58 @@ export function HostApp({ palette }: { palette: PaletteConfig }) {
   }, []);
 
   return (
-    <BpmnEditor
-      ref={editorRef}
-      paletteConfig={palette}
-      formMode="schema"
-      keyboardShortcuts
-    />
+    <div style={{ height: 600 }}>
+      <BpmnEditor
+        ref={editorRef}
+        paletteConfig={palette}
+        formMode="schema"
+        keyboardShortcuts
+      />
+    </div>
   );
 }
 ```
+
+The editor fills its parent element, so give the parent a height. Dialogs, toasts and dark mode stay inside the editor. The library stylesheet only applies within the editor's root element (`.bpmn-editor`).
 
 | Prop | Default | Purpose |
 | --- | --- | --- |
 | `paletteConfig` | editor's saved palette | The palette document. See below. |
 | `formMode` | `'schema'` | `'schema'`: the editor shows its properties panel. `'host'`: the panel is hidden and the host edits element data through commands. |
 | `keyboardShortcuts` | `true` | `false` registers no keyboard shortcuts, so the host can bind its own keys. |
+| `ui` | every control visible | Which palette and toolbar controls the user can see. Hidden controls stay available to the host through the handle. |
+| `actions` | none | Host actions in the palette menu, the category menus and the toolbar. See below. |
 
 When shortcuts are on, `Cmd/Ctrl+K`, `Cmd/Ctrl+Z` and `Cmd/Ctrl+Shift+Z` (or `Ctrl+Y`) only act while focus is inside the editor. In text fields, `Cmd/Ctrl+Z` stays with the browser's own text undo.
+
+`Delete` and `Backspace` remove the selection, and the keys of open dialogs apply, only while the user is working in the editor. Keys pressed in the host page are ignored.
+
+`ui.palette` can hide `addElement`, `importPalette`, `exportPalette` and `addCategory`. `ui.toolbar` can hide `addNode`, `importDiagram`, `exportDiagram`, `validate`, `eventLog` and `theme`. `ui.toolbar.visible: false` hides the whole menu bar, including the workflow name, and counts as hiding each of its controls. Hiding `addNode` also removes the add commands from the command palette. The `+` button on elements keeps offering the palette's elements. Hiding `addElement` also removes "New Action in palette...". Hiding `theme` also removes the theme command. `Cmd/Ctrl+K` still opens the command palette. The host can still call `newDiagram`, `importDiagram`, `exportDiagram`, `updateProcess` and `loadPalette`.
+
+### Add host actions
+
+```tsx
+<BpmnEditor
+  ref={editorRef}
+  actions={{
+    palette: [{ id: 'refresh', label: 'Refresh catalog', icon: 'RefreshCw' }],
+    category: [{ id: 'rename', label: 'Rename', icon: 'Pencil' }],
+    toolbar: [{ id: 'deploy', label: 'Deploy', icon: 'Rocket' }, { label: 'Help' }],
+  }}
+/>
+
+editor.subscribe('action.triggered', ({ detail }) => {
+  // detail: { actionId, label, menu, categoryId?, categoryLabel? }
+});
+```
+
+`label` is required. `id` is optional, must be unique within its menu, and defaults to the label. `icon` is optional and takes a palette icon name, one of `ACTION_ICON_NAMES` (`Save`, `Plus`, `Pencil`, `Trash2`, `Copy`, `RefreshCw`, `Download`, `Upload`, `Rocket`, `Share2`, `Info`, `Eye`, `ExternalLink`, `Link`, `Search`, `History`, `Check`, `CircleHelp`, `Star`, `Archive`), `custom:<iconId>` for a custom palette icon, or SVG markup of up to 20 KB. Actions without a label or with a repeated id are skipped, and unsupported icons are left out, each with a console warning.
+
+- `palette`: a "..." menu in the palette header.
+- `category`: a "..." menu on every category and nested folder. The event includes `categoryId` and `categoryLabel`.
+- `toolbar`: buttons in the menu bar. Buttons that do not fit move into a "..." menu. They are hidden together with the bar by `ui.toolbar.visible: false`.
+
+Clicking an action only publishes `action.triggered`, with cause `edit`. Pending property edits are committed first. Pass a new `actions` object to change the menus.
 
 ### Initialize the palette
 
@@ -177,6 +228,7 @@ const palette: PaletteConfig = {
 | `id` | Palette identifier of the entry. Unique in the document. |
 | `bpmnType` | The BPMN element, for example `bpmn:ServiceTask`. Add `eventDefinition` (`timer`, `schedule`, `message`) for kinds that share `bpmn:IntermediateCatchEvent`. |
 | `hostRef` | Optional. The host's identifier for what this element represents. Copied onto every element placed from this entry. |
+| `gatewayMode` | Optional `fork` or `join` for `bpmn:ParallelGateway` and `bpmn:InclusiveGateway`. Defaults to `fork`. |
 | `icon` | A Lucide name (for example `"Play"`) or `custom:<iconId>`. |
 | `color`, `defaultName` | Optional. Folder `color` applies to descendants unless an element sets its own. |
 | `customIcons` | Optional SVGs embedded in an exported palette, so the file stays portable. |
@@ -260,8 +312,8 @@ Every event has `id`, `type`, `timestamp`, `cause`, `transactionId` and a typed 
 | `element.parentChanged` | An element enters or leaves an inline sub-process | `elementId`, `previousParentId?`, `nextParentId?` |
 | `element.idChanged` | An element's id changes | `oldId`, `newId`, `hostRef` |
 | `element.propertiesChanged` | Name, task type, or a standard BPMN property changes | `elementId`, `hostRef`, `changes` |
-| `connection.added` | A sequence flow is created | `connection` |
-| `connection.removed` | A sequence flow is deleted | `connection` |
+| `connection.added` | A sequence flow is created | `connection`, `source`, `target` |
+| `connection.removed` | A sequence flow is deleted | `connection`, `source`, `target` |
 | `connection.idChanged` | A flow's id changes | `oldId`, `newId` |
 | `connection.propertiesChanged` | A flow's name, condition, or default flag changes | `connectionId`, `changes` |
 | `process.propertiesChanged` | Process id, name, executable flag or namespace changes | `changes` |
@@ -270,14 +322,17 @@ Every event has `id`, `type`, `timestamp`, `cause`, `transactionId` and a typed 
 | `history.undo` | An undo step contains host changes | `entries` (state to restore) |
 | `history.redo` | A redo step contains host changes | `entries` (state to restore) |
 | `history.changed` | Undo or redo becomes available or unavailable | `canUndo`, `canRedo` |
+| `action.triggered` | The user clicks a host action | `actionId`, `label`, `menu`, `categoryId?`, `categoryLabel?` |
 
-An element snapshot (`element`, and each of `diagram.replaced`'s `elements`) holds `id`, `type`, `bpmnType`, `hostRef`, `name`, `position`, `size`, `properties` and `parentId`. Each entry of `changes` is `{ key, oldValue, newValue }`, where `key` is `name`, `type`, a property name (`duration`, `dateTime`, `messageName`, `calledElement`), a flow field (`conditionExpression`, `isDefault`) or a process field. A removed property has `newValue: undefined`.
+An element snapshot (`element`, and each of `diagram.replaced`'s `elements`) holds `id`, `type`, `bpmnType`, `hostRef`, `name`, `position`, `size`, `properties` and `parentId`. Each entry of `changes` is `{ key, oldValue, newValue }`, where `key` is `name`, `type`, a property name (`duration`, `dateTime`, `messageName`, `calledElement`, `gatewayMode`), a flow field (`conditionExpression`, `isDefault`) or a process field. A removed property has `newValue: undefined`.
+
+`source` and `target` in `connection.added` and `connection.removed` describe the two connected elements, so the host does not need to call `getElement`. Each holds `element` (an element snapshot), `removed`, and `incoming` and `outgoing`, the ids of that element's connections after the whole transaction. When the same transaction removed the element, `removed` is true, `element` is its last state and both lists are empty. This is known before the matching `element.removed` arrives. An endpoint is `null` only if the diagram has no element with that id.
 
 `cause` says where the change came from:
 
 | Cause | Source |
 | --- | --- |
-| `edit` | The user, on the canvas or in the properties panel |
+| `edit` | The user, on the canvas, in the properties panel or on a host action |
 | `host` | A command on the editor handle |
 | `undo`, `redo` | Undo or redo, from any source |
 | `new`, `import` | New diagram or BPMN import |
@@ -296,18 +351,29 @@ Properties panel edits are committed 500 ms after the user stops typing, or stra
 ```ts
 interface BpmnEditorHandle {
   subscribe(type: CanvasEventType | '*', handler: (event: CanvasEvent) => void): () => void;
+  subscribeToChanges(handler: (change: ChangeNotification) => void): () => void;
 
   // Read. Each call returns a copy.
   getElement(id: string): ElementSnapshot | null;
   getConnection(id: string): ConnectionSnapshot | null;
   getDiagram(): DiagramReplacedDetail; // { process, elements, connections }
   getSelection(): SelectionIds;        // { elementIds, connectionIds }
+  getValidationState(): DiagramValidation;
 
   // Write. Each successful call is one undo step and publishes events with cause "host".
   updateElement(id: string, patch: ElementPatch): CommandResult;
   updateConnection(id: string, patch: ConnectionPatch): CommandResult;
   updateProcess(patch: ProcessPatch): CommandResult;
   select(ids: Partial<SelectionIds>): CommandResult; // not an undo step
+  setElementErrors(id: string, errors: string[]): CommandResult; // not an undo step
+  setWorkflowErrors(errors: string[]): CommandResult;            // not an undo step
+  scrollToElement(id: string): CommandResult;        // centers the view, keeps the zoom
+
+  // Diagram lifecycle
+  newDiagram(): void;
+  importDiagram(xml: string): Promise<CommandResult>;
+  exportDiagram(): Promise<string>; // BPMN XML
+  exportSvg(): Promise<string>; // SVG image of the whole workflow, centered
 
   // Undo and redo
   recordChange(entry: HostHistoryEntry): CommandResult;
@@ -319,8 +385,13 @@ interface BpmnEditorHandle {
 
   // Palette (see "Load a palette at runtime")
   loadPalette(document: unknown): PaletteLoadResult; // object or JSON string
+
+  // Validation rules (see "Validation")
+  loadValidationConfig(config: ValidationConfig | string | null): ValidationConfigLoadResult;
 }
 ```
+
+`newDiagram` and `importDiagram` do what the toolbar's New and Import buttons do: they replace the diagram, clear the undo timeline, and publish `diagram.replaced` with cause `new` or `import`. The editor opens with a sample diagram, so call one of them after mounting to start with your own. If the XML is invalid, `importDiagram` resolves with `invalid_xml` and keeps the current diagram. `exportDiagram` commits pending panel edits and resolves with the XML; it does not download a file. `exportSvg` does the same for an SVG image of the canvas: every element is included, the diagram is centered with padding, and the current pan and zoom are left unchanged.
 
 Patches:
 
@@ -337,8 +408,10 @@ A command returns `{ ok: true }` or `{ ok: false, error: { code, message } }`. A
 | `invalid_id` | The new id is not a valid XML id (start with a letter or `_`, then letters, digits, `_`, `.` or `-`) |
 | `type_locked` | The element has a `hostRef`, so its type cannot change |
 | `invalid_type` | Only a task can change type, and only to another task type |
-| `invalid_property` | The property is not a standard property of the element's type |
+| `invalid_property` | The property is not a standard property of the element's type, or `gatewayMode` has another value |
 | `not_cloneable` | `recordChange` data cannot be copied with `structuredClone` |
+| `invalid_xml` | `importDiagram` could not read a BPMN process from the XML |
+| `invalid_errors` | `setElementErrors` and `setWorkflowErrors` need an array of non-empty messages |
 
 A command that changes nothing publishes nothing and creates no undo step. Commands can be called from inside an event handler; their events are delivered after the current batch.
 
@@ -346,6 +419,245 @@ A command that changes nothing publishes nothing and creates no undo step. Comma
 const result = editor.updateElement('Task_1', { id: 'ChargeCard', name: 'Charge card' });
 if (!result.ok) showError(result.error.message);
 ```
+
+### Mark elements or the workflow invalid
+
+The host can report problems in the data it owns, such as a missing required property:
+
+```ts
+editor.setElementErrors('Task_1', ['Amount is required.', 'Currency is required.']);
+editor.setElementErrors('Task_1', []); // valid again
+editor.setWorkflowErrors(['The workflow has no owner.']); // belongs to no element
+```
+
+Each call replaces that element's host errors. They appear with the editor's own validation issues: on the element, in the count on the Validate button, in the Validate panel and in the export warning. The marks on elements stay visible when the Validate button or the toolbar is hidden.
+
+Host errors are not an undo step and are not saved in the BPMN file. Changing them sends a change notification with no events. They follow the element when its id changes. Removing an element hides its errors, and undo or redo brings them back with it. `newDiagram` and `importDiagram` clear them all. When errors depend on data recorded with `recordChange`, recompute them on `history.undo` and `history.redo`.
+
+### Validation
+
+The editor validates after every change. A broken rule marks the element or the workflow invalid and does not block the user. Clicking the mark on an element opens the list of its errors, including those set by the host. Only four connections are refused while drawing: a self-loop, a flow across a sub-process boundary, a flow into a Start Event and a flow out of an End Event. Export is never blocked. When the Validate button or the toolbar is hidden, workflow errors appear in an indicator on the canvas.
+
+#### Applying a configuration
+
+Pass `validationConfig` as a prop, or call `loadValidationConfig` at runtime. Both accept an object or a JSON string.
+
+```tsx
+<BpmnEditor
+  validationConfig={{ workflow: { reachableFromStart: true, maxElements: 100 } }}
+  onValidationConfigError={(errors) => console.warn(errors)}
+/>
+```
+
+```ts
+const result = editor.loadValidationConfig('{ "workflow": { "allowLoops": false } }');
+if (!result.ok) console.warn(result.errors); // [{ path, message }]
+
+editor.loadValidationConfig(null); // restore all defaults
+```
+
+- Every setting is optional. An omitted setting uses its default.
+- Each configuration replaces the previous one as a whole. Settings from an earlier configuration are not carried over.
+- A change to the content of the `validationConfig` prop replaces what `loadValidationConfig` loaded. Removing the prop restores the defaults.
+- The editor revalidates the diagram as soon as a configuration is applied.
+- The configuration is not saved in the BPMN file and survives `newDiagram` and `importDiagram`.
+
+An invalid configuration is rejected as a whole, and the current one stays in effect. If the initial prop is invalid, the defaults apply. Each error has a `path`, such as `types.userTask.outgoing.max`, and a `message`. `loadValidationConfig` returns `{ ok: true }` or `{ ok: false, errors }`. A rejected prop calls `onValidationConfigError`, or logs to the console when that callback is absent. `validateValidationConfig(config)` runs the same checks without an editor.
+
+A configuration is rejected for invalid JSON, an unknown setting or element type, a value of the wrong type, a count that is negative or fractional, a minimum above the maximum, or a limit that conflicts with a built-in rule.
+
+#### Structure
+
+```text
+{
+  "types": {
+    "<type>": { "incoming": { ... }, "outgoing": { ... }, "nameRequired": false },
+    "parallelGateway": { "fork": { ... }, "join": { ... } },
+    "inclusiveGateway": { "fork": { ... }, "join": { ... } }
+  },
+  "workflow": {
+    "count": { "<type>": { "min": 0, "max": null, "scope": "top" } },
+    "subProcessCount": { "<type>": { "min": 0, "max": null } },
+    "maxElements": null,
+    "reachableFromStart": false,
+    "reachesEnd": false,
+    "allowLoops": true,
+    "nameRequired": false
+  }
+}
+```
+
+Limits use two settings throughout:
+
+| Setting | Value | Meaning |
+| --- | --- | --- |
+| `min` | Whole number, 0 or greater | The fewest allowed. |
+| `max` | Whole number, 0 or greater, or `null` | The most allowed. `null` means unlimited. |
+
+Set `min` and `max` to the same number to require an exact count, or `max` to `0` to allow none. When only one of them is given, the other keeps its default and the pair must still be consistent. For example, `exclusiveGateway.outgoing` defaults to a minimum of 2, so `{ "max": 1 }` alone is rejected and `{ "min": 1, "max": 1 }` is accepted.
+
+#### Element types
+
+Rules apply per element type, to every element of that type. Use these names wherever `<type>` appears. They differ from the `bpmnType` names used in the palette.
+
+| Type | Element |
+| --- | --- |
+| `startEvent` | Start Event |
+| `endEvent` | End Event |
+| `userTask` | User Task |
+| `serviceTask` | Service Task |
+| `exclusiveGateway` | Exclusive Gateway (Decision) |
+| `parallelGateway` | Parallel Gateway |
+| `inclusiveGateway` | Inclusive Gateway (Multi Router) |
+| `timerEvent` | Timer |
+| `scheduleEvent` | Schedule |
+| `messageEvent` | Message |
+| `callActivity` | Call Activity (Nested Workflow) |
+| `subProcess` | Inline Sub-Process |
+
+#### Rules per element type (`types`)
+
+Each type takes the settings below. For `parallelGateway` and `inclusiveGateway`, put them under `fork` and `join`, for example `types.parallelGateway.fork.incoming`. A gateway whose mode is undetermined gets none of these rules and is reported as V18.
+
+| Setting | Value | Default | Meaning | Rule id |
+| --- | --- | --- | --- | --- |
+| `incoming.min`, `incoming.max` | Limit | [Per type](#default-flow-limits) | Number of flows into the element. | V21 |
+| `outgoing.min`, `outgoing.max` | Limit | [Per type](#default-flow-limits) | Number of flows out of the element. | V22 |
+| `incoming.allowedTypes` | Array of types | All types | Only these types may send a flow to the element. `[]` allows none. | V24 |
+| `incoming.blockedTypes` | Array of types | `[]` | These types may not send a flow to the element. | V24 |
+| `outgoing.allowedTypes` | Array of types | All types | The element may send a flow only to these types. `[]` allows none. | V24 |
+| `outgoing.blockedTypes` | Array of types | `[]` | The element may not send a flow to these types. | V24 |
+| `nameRequired` | Boolean | `false` | The element needs a name. Whitespace alone counts as empty. | V23 |
+
+- A type listed in both `allowedTypes` and `blockedTypes` is blocked.
+- `allowedTypes` and `blockedTypes` name the type at the other end, without a fork or join mode.
+- The error goes on the element whose rule is broken. When the source's `outgoing` rule and the target's `incoming` rule both forbid a flow, both elements get an error.
+- Rules apply to elements at the top level and inside sub-processes. For a `subProcess`, `incoming` and `outgoing` refer to the flows attached to the frame itself.
+
+#### Default flow limits
+
+| Type | Incoming | Outgoing |
+| --- | --- | --- |
+| `startEvent` | Exactly 0, fixed | 0 to 1 |
+| `endEvent` | 0 or more | Exactly 0, fixed |
+| `exclusiveGateway` | 0 or more | Exactly 2 |
+| `parallelGateway.fork`, `inclusiveGateway.fork` | 0 or more | At least 2, built-in minimum |
+| `parallelGateway.join`, `inclusiveGateway.join` | At least 2, built-in minimum | Exactly 1, fixed |
+| All other types | 0 or more | 0 or more |
+
+- **Fixed** limits cannot change. The configuration may repeat the same value, and any other value, including `"max": null`, is rejected.
+- A **built-in minimum** can be raised but not lowered. A `max` can be added.
+- All other defaults can be loosened or tightened. For example, `exclusiveGateway: { outgoing: { max: null } }` allows any number of branches from 2 up.
+
+#### Rules for the workflow (`workflow`)
+
+| Setting | Value | Default | Meaning | Error on | Rule id |
+| --- | --- | --- | --- | --- | --- |
+| `count.<type>` | `{ min, max, scope }` | No limit | Number of elements of that type in the workflow. | Workflow | V25 |
+| `count.<type>.scope` | `"top"` or `"all"` | `"top"` | `"top"` counts top-level elements only. `"all"` also counts elements inside sub-processes. | | |
+| `subProcessCount.<type>` | `{ min, max }` | No limit, except for start and end events | Number of elements of that type inside each sub-process. | The sub-process | V26 |
+| `maxElements` | Whole number or `null` | `null` | Most elements in the workflow, including sub-process frames and everything inside them. Flows are not counted. | Workflow | V27 |
+| `reachableFromStart` | Boolean | `false` | Every element must be reachable from a Start Event. | Each unreachable element | V28 |
+| `reachesEnd` | Boolean | `false` | Every element must have a path to an End Event. | Each element without a path | V29 |
+| `allowLoops` | Boolean | `true` | When `false`, flows may not form a loop. | Each element in a loop | V30 |
+| `nameRequired` | Boolean | `false` | The workflow needs a name. Whitespace alone counts as empty. | Workflow | V31 |
+
+- `count` and `subProcessCount` count forks and joins of the same gateway type together. A `min` is checked even when the workflow has no elements of that type.
+- Inside each sub-process, `subProcessCount.startEvent` is fixed at exactly 1, and `subProcessCount.endEvent` has a built-in minimum of 1.
+- `reachableFromStart`, `reachesEnd` and `allowLoops` check the top level and the inside of each sub-process separately. A sub-process frame counts as one element of the top level.
+- With `reachableFromStart` on and no Start Event present, every element is invalid. The same holds for `reachesEnd` without an End Event. Pair these with a `count` minimum to also get a clear workflow error.
+
+#### Example configuration
+
+```json
+{
+  "types": {
+    "startEvent": { "outgoing": { "min": 1 } },
+    "endEvent": { "incoming": { "min": 1 } },
+    "userTask": {
+      "incoming": { "min": 1 },
+      "outgoing": { "min": 1, "max": 1, "blockedTypes": ["userTask"] },
+      "nameRequired": true
+    },
+    "serviceTask": {
+      "incoming": { "min": 1, "allowedTypes": ["startEvent", "userTask", "exclusiveGateway", "parallelGateway"] },
+      "outgoing": { "max": 1 },
+      "nameRequired": true
+    },
+    "exclusiveGateway": { "outgoing": { "min": 2, "max": 5 } },
+    "parallelGateway": {
+      "fork": { "incoming": { "min": 1, "max": 1 }, "outgoing": { "max": 6 } },
+      "join": { "incoming": { "max": 6 } }
+    },
+    "inclusiveGateway": { "fork": { "outgoing": { "min": 3 } } }
+  },
+  "workflow": {
+    "count": {
+      "startEvent": { "min": 1, "max": 1 },
+      "endEvent": { "min": 1 },
+      "userTask": { "max": 20, "scope": "all" }
+    },
+    "subProcessCount": { "endEvent": { "max": 3 }, "callActivity": { "max": 0 } },
+    "maxElements": 100,
+    "reachableFromStart": true,
+    "reachesEnd": true,
+    "allowLoops": false,
+    "nameRequired": true
+  }
+}
+```
+
+#### Built-in rules
+
+These rules cannot be turned off. Where one sets a minimum, the configuration can only make it stricter.
+
+| Id | Rule |
+| --- | --- |
+| V1, V3 | No flows into a Start Event or out of an End Event |
+| V5 | Unique ids |
+| V7 | An inclusive fork has exactly one default flow |
+| V9, V10 | A sub-process has exactly one Start Event and at least one End Event |
+| V11, V12 | `hostRef` exists in the palette and matches the type |
+| V13, V14 | An Exclusive Gateway has exactly one default flow, and each other flow has a condition |
+| V15 | A fork has at least two outgoing flows |
+| V16, V17 | A join has at least two incoming flows and exactly one outgoing flow |
+| V18 | A gateway's mode is known |
+| V19, V20 | No imported self-loops or flows across a sub-process boundary |
+
+Rule ids reach the host as `ruleId`. The editor shows users only the message. Errors set by the host have the id `host`. Some configured limits report another id:
+
+- V2 and V4 when the Start Event and Exclusive Gateway outgoing limits are left at their defaults.
+- V15 and V16 when a fork or join falls below its minimum, including a raised one.
+- V10 when a sub-process has no End Event. Other breaches of its `endEvent` limit report V26.
+
+#### Default flows and conditions
+
+Users set a default flow on the canvas: hovering over or selecting a flow out of an Exclusive Gateway or an inclusive fork shows **Set default**, and selecting the gateway shows it on all of its flows. The change is one undo step and publishes `connection.propertiesChanged`. In `host` form mode, give users a way to set conditions with `updateConnection`. Otherwise they cannot make a new Exclusive Gateway valid.
+
+#### Gateway modes
+
+Parallel and inclusive gateways are a `fork` or a `join`. The mode is the `gatewayMode` property, saved as `gatewayDirection` (`Diverging` or `Converging`). Change it with `updateElement(id, { properties: { gatewayMode: 'join' } })`. For imported gateways without a mode, the editor infers one from the flows and does not write it back. `ElementSnapshot.gatewayMode` holds the effective mode, or `null` when it is undetermined.
+
+#### Change notifications
+
+`subscribeToChanges` delivers each change once, with all of its events and the validation state after it. Use it when the host handles events asynchronously.
+
+```ts
+const stop = editor.subscribeToChanges(({ transactionId, cause, events, validation }) => {
+  events.forEach(apply);
+  deployButton.disabled = !validation.workflow.valid;
+  for (const [id, state] of Object.entries(validation.elements)) show(id, state);
+});
+
+// validation = { full, workflow: ValidationState, elements: Record<id, ValidationState> }
+// ValidationState = { valid, errors: [{ ruleId, message, source: 'editor' | 'host' }] }
+```
+
+- `workflow.valid` is true only when neither the workflow nor any element has errors. `workflow.errors` lists the errors that belong to no element.
+- `elements` holds the elements the events refer to, both ends of affected flows, and any other element whose state changed. Drop removed elements yourself. After `newDiagram` or `importDiagram`, `full` is true and every element is included.
+- Changes to host errors or the configuration, and palette changes that affect validation, arrive with an empty `events` list. Setting the same errors again sends nothing.
+- `getValidationState()` returns the full state at any time, for example right after subscribing.
+- `subscribe` keeps working and receives the same events one by one.
 
 ### Undo and redo
 
@@ -421,7 +733,7 @@ The editor's shortcuts only work while focus is inside the editor. When focus is
 
 ### What the host does not configure yet
 
-There is no single application configuration file prop. Theme and validation rules are still owned by the editor.
+There is no single application configuration file prop. The theme is still owned by the editor.
 
 ## How to Add a New Element Type
 
