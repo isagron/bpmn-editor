@@ -2,13 +2,14 @@ import { customIconIdFromRef, isCustomIconRef } from './iconRegistry';
 import { isValidCustomIconId, type CustomIcon, type CustomIconLibrary } from './customIcons';
 import { isPaletteFolder, type PaletteConfig, type PaletteNode } from './schema';
 
-/** Every icon reference used in the palette tree, folders and elements alike. */
+/** Every icon reference used in the palette tree: folders, elements and their actions. */
 export function collectIconRefs(config: PaletteConfig): Set<string> {
   const refs = new Set<string>();
   const visit = (nodes: PaletteNode[]) => {
     for (const node of nodes) {
       refs.add(node.icon ?? '');
       if (isPaletteFolder(node)) visit(node.children);
+      else for (const action of node.actions ?? []) refs.add(action.icon);
     }
   };
   visit(config.categories);

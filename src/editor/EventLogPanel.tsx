@@ -53,8 +53,10 @@ function summarize(event: CanvasEvent): string {
       return event.detail.entries.map((entry) => entry.label).join(', ');
     case 'history.changed':
       return `undo ${event.detail.canUndo ? 'on' : 'off'} · redo ${event.detail.canRedo ? 'on' : 'off'}`;
+    case 'element.fieldClicked':
+      return `${event.detail.elementId} · ${event.detail.direction} ${event.detail.name}`;
     case 'action.triggered':
-      return `${event.detail.label} · ${event.detail.categoryLabel ?? event.detail.menu}`;
+      return `${event.detail.label} · ${event.detail.elementId ?? event.detail.categoryLabel ?? event.detail.menu}`;
   }
 }
 
@@ -90,6 +92,7 @@ const TYPE_LABELS: Record<CanvasEventType, string> = {
   'history.redo': 'Host redo',
   'history.changed': 'History changed',
   'action.triggered': 'Host action',
+  'element.fieldClicked': 'Field clicked',
 };
 
 export function EventLogPanel({

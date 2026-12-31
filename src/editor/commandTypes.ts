@@ -11,7 +11,13 @@ export type CommandErrorCode =
   | 'invalid_property'
   | 'not_cloneable'
   | 'invalid_xml'
-  | 'invalid_errors';
+  | 'invalid_errors'
+  | 'invalid_fields'
+  | 'invalid_actions'
+  | 'unknown_state'
+  | 'invalid_links'
+  | 'invalid_execution'
+  | 'read_only';
 
 export interface CommandError {
   code: CommandErrorCode;

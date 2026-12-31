@@ -21,14 +21,14 @@ describe('model adapter for inline sub-processes (Story 11, OQ-8)', () => {
     expect(order.indexOf('ReviewFrame')).toBeLessThan(order.indexOf('ReviewEnd'));
 
     const frame = byId(nodes).get('ReviewFrame');
-    expect(frame?.width).toBe(480);
+    expect(frame?.width).toBe(712);
     expect(frame?.height).toBe(240);
 
     const checkDocs = byId(nodes).get('CheckDocs');
     expect(checkDocs?.parentId).toBe('ReviewFrame');
     expect(checkDocs?.extent).toBe('parent');
-    // Absolute (460, 250) minus the frame origin (300, 150).
-    expect(checkDocs?.position).toEqual({ x: 160, y: 100 });
+    // Absolute (552, 250) minus the frame origin (304, 150).
+    expect(checkDocs?.position).toEqual({ x: 248, y: 100 });
 
     const claimStart = byId(nodes).get('ClaimStart');
     expect(claimStart?.parentId).toBeUndefined();
@@ -56,7 +56,7 @@ describe('model adapter for inline sub-processes (Story 11, OQ-8)', () => {
       n.id === 'ReviewFrame' ? { ...n, position: { x: n.position.x + 50, y: n.position.y + 20 } } : n,
     );
     const movedDiagram = flowToDiagram(PROCESS, moved, []);
-    expect(movedDiagram.nodes.find((n) => n.id === 'CheckDocs')?.position).toEqual({ x: 510, y: 270 });
+    expect(movedDiagram.nodes.find((n) => n.id === 'CheckDocs')?.position).toEqual({ x: 602, y: 270 });
 
     // Resizing the frame changes only its size; children keep their absolute positions.
     const resized = nodes.map((n) =>
@@ -65,7 +65,7 @@ describe('model adapter for inline sub-processes (Story 11, OQ-8)', () => {
         : n,
     );
     const resizedDiagram = flowToDiagram(PROCESS, resized, []);
-    expect(resizedDiagram.nodes.find((n) => n.id === 'CheckDocs')?.position).toEqual({ x: 460, y: 250 });
+    expect(resizedDiagram.nodes.find((n) => n.id === 'CheckDocs')?.position).toEqual({ x: 552, y: 250 });
     expect(resizedDiagram.nodes.find((n) => n.id === 'ReviewFrame')?.size).toEqual({
       width: 700,
       height: 360,
@@ -76,7 +76,7 @@ describe('model adapter for inline sub-processes (Story 11, OQ-8)', () => {
     const diagram = await importBpmnXml(subProcessXml);
     const { nodes } = diagramToFlow(diagram);
     const lookup = byId(nodes);
-    expect(absolutePositionOf(lookup.get('ReviewEnd')!, lookup)).toEqual({ x: 696, y: 272 });
+    expect(absolutePositionOf(lookup.get('ReviewEnd')!, lookup)).toEqual({ x: 832, y: 272 });
   });
 
   it('sorts parents before their children and keeps the order otherwise', () => {

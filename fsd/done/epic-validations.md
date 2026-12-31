@@ -73,7 +73,7 @@ All BPMN types support the following configuration rules:
 | Maximum number of outgoing flows | `outgoing.max` | Unlimited, or the value in the table below |
 | The element must have a name | `nameRequired` | `false` |
 | Types that may connect into this element | `incoming.allowedTypes` | All types |
-| Types that this element may connect out to | `outgoing.allowedTypes` | All types |
+| Types that this element may connect out to | `outgoing.allowedTypes` | All types. For `eventBasedGateway`, only `timerEvent`, `scheduleEvent` and `messageEvent` |
 | Types that may not connect into this element | `incoming.blockedTypes` | None |
 | Types that this element may not connect out to | `outgoing.blockedTypes` | None |
 
@@ -84,11 +84,13 @@ These types have their own defaults for the number of flows. All other types use
 | `startEvent` | 0 (fixed) | 0 (fixed) | 0 | 1 |
 | `endEvent` | 0 | Unlimited | 0 (fixed) | 0 (fixed) |
 | `exclusiveGateway` | 0 | Unlimited | 2 | 2 |
+| `eventBasedGateway` | 0 | Unlimited | 2 | Unlimited |
 | `inclusiveGateway` fork | 0 | Unlimited | 2 | Unlimited |
 | `inclusiveGateway` join | 2 | Unlimited | 1 (fixed) | 1 (fixed) |
 | `parallelGateway` fork | 0 | Unlimited | 2 | Unlimited |
 | `parallelGateway` join | 2 | Unlimited | 1 (fixed) | 1 (fixed) |
 
+- An event-based gateway follows the BPMN standard by default: at least two outgoing flows, each leading to an intermediate catch event. The host can change both defaults, and the `+` menu on the gateway offers only the types its outgoing rule allows.
 - For inclusive and parallel gateways, the host sets these rules under `fork` and `join`, as shown in story 6.
 - A connection is allowed only when the rules of both its source and its target allow it. If a type appears in both the allowed and the blocked list, it is blocked.
 
@@ -196,7 +198,7 @@ The editor does not let the user create these connections, and shows the reason:
 If an imported diagram already contains one of these flows, the editor reports it as an error.
 
 ## story 6: gateway fork and join mode
-Inclusive and parallel gateways can split the flow (fork) or merge it (join). The editor should know the mode of each gateway, so it can apply the right validations to it. Exclusive gateways have no fork or join mode.
+Inclusive and parallel gateways can split the flow (fork) or merge it (join). The editor should know the mode of each gateway, so it can apply the right validations to it. Exclusive and event-based gateways have no fork or join mode.
 
 ### Choosing the mode
 - The palette can offer separate entries for fork and join, for example "Parallel fork" and "Parallel join". Each entry presets the mode.

@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ConnectSide } from '../connectedElement';
 import { CONNECT_DRAG_THRESHOLD, ConnectHandleContext } from '../connectHandleContext';
+import { ExecutionContext } from '../executionContext';
 
 const SIDES: Record<Position, ConnectSide> = {
   [Position.Right]: 'right',
@@ -19,6 +20,7 @@ const SIDES: Record<Position, ConnectSide> = {
  */
 export function ConnectHandle({ id, position }: { id: string; position: Position }) {
   const nodeId = useNodeId();
+  const execution = useContext(ExecutionContext).execution;
   const actions = useContext(ConnectHandleContext);
   const dragged = useRef(false);
   const stopTracking = useRef<(() => void) | null>(null);
@@ -57,6 +59,21 @@ export function ConnectHandle({ id, position }: { id: string; position: Position
     document.addEventListener('touchend', stop, true);
     stopTracking.current = stop;
   };
+
+  // React Flow routes sequence flows from source handles. Keep an inert handle in
+  // execution mode so the lines stay attached while the plus button stays hidden.
+  if (execution) {
+    return (
+      <Handle
+        type="source"
+        id={id}
+        position={position}
+        className="bpmn-connect-handle"
+        isConnectable={false}
+        aria-hidden="true"
+      />
+    );
+  }
 
   return (
     <Handle

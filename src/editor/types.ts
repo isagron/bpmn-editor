@@ -1,4 +1,5 @@
 import type { Edge, Node } from '@xyflow/react';
+import type { ShownFields } from './elementFields';
 import type { BpmnNodeProperties, GatewayMode, BpmnNodeType, Point, ProcessMeta, Size, ValidationViolation } from '@/model';
 
 export interface BpmnNodeData extends Record<string, unknown> {
@@ -14,6 +15,8 @@ export interface BpmnNodeData extends Record<string, unknown> {
   hostRef?: string;
   /** Validation errors of this node, added for rendering only. */
   errors?: ValidationViolation[];
+  /** Input and output fields, added for rendering only. */
+  fields?: ShownFields;
   /** Effective gateway mode, added for rendering only. */
   gatewayMode?: GatewayMode | null;
 }

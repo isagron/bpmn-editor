@@ -4,8 +4,14 @@ import { cn } from '@/lib/utils';
 import { SUB_PROCESS_MIN_SIZE, SUB_PROCESS_TITLE_HEIGHT } from '@/model';
 import type { BpmnNodeData } from '../types';
 import { ErrorBadge } from './ErrorBadge';
+import { NodeFields } from './NodeFields';
 import { ConnectHandle } from './ConnectHandle';
 import { NodeActionMenu } from './NodeActionMenu';
+import { NodeExecution } from './NodeExecution';
+import { NodeLinkGlow } from './NodeLinkGlow';
+import { NodeStates } from './NodeStates';
+import { useContext } from 'react';
+import { ExecutionContext } from '../executionContext';
 import { nodeAccentColor, nodeAccentSoft } from './nodeAccent';
 
 /**
@@ -18,6 +24,7 @@ export function SubProcessNode({ id, data, selected, type }: NodeProps) {
   const hasError = Boolean(nodeData.errors?.length);
   const accent = nodeAccentColor(nodeData, type);
   const accentSoft = nodeAccentSoft(nodeData, type);
+  const execution = useContext(ExecutionContext).execution;
 
   return (
     <div
@@ -32,7 +39,11 @@ export function SubProcessNode({ id, data, selected, type }: NodeProps) {
       }}
     >
       <NodeActionMenu selected={selected} />
+      <NodeLinkGlow />
+      <NodeStates />
+      <NodeExecution />
       <div
+        data-fields-anchor
         className="flex items-center gap-2 rounded-t-2xl border-b border-dashed px-3"
         style={{
           height: SUB_PROCESS_TITLE_HEIGHT,
@@ -49,19 +60,22 @@ export function SubProcessNode({ id, data, selected, type }: NodeProps) {
         <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--text-primary)]">
           {nodeData.name || 'Inline Sub-Process'}
         </span>
+        <NodeFields fields={nodeData.fields} anchor="title" />
         <ErrorBadge errors={nodeData.errors} variant="inline" />
       </div>
 
       <Handle type="target" position={Position.Left} id="left" />
       <ConnectHandle position={Position.Right} id="right" />
 
-      <NodeResizeControl
-        nodeId={id}
-        position="bottom-right"
-        minWidth={SUB_PROCESS_MIN_SIZE.width}
-        minHeight={SUB_PROCESS_MIN_SIZE.height}
-        color={accent}
-      />
+      {!execution && (
+        <NodeResizeControl
+          nodeId={id}
+          position="bottom-right"
+          minWidth={SUB_PROCESS_MIN_SIZE.width}
+          minHeight={SUB_PROCESS_MIN_SIZE.height}
+          color={accent}
+        />
+      )}
     </div>
   );
 }

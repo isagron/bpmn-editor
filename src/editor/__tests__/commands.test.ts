@@ -134,6 +134,15 @@ describe('updateConnection', () => {
     expectError(updateConnection(snapshot(), 'Nope', { name: 'x' }), 'not_found');
   });
 
+  it('sets and clears a flow label without touching the condition', () => {
+    const labeled = expectOk(updateConnection(snapshot(), 'Flow_1', { name: 'Approved' }));
+    expect(labeled.edges.find((e) => e.id === 'Flow_1')?.data?.name).toBe('Approved');
+    const cleared = expectOk(updateConnection(labeled, 'Flow_1', { name: '' }));
+    const flow = cleared.edges.find((e) => e.id === 'Flow_1')?.data;
+    expect(flow?.name).toBe('');
+    expect(flow?.conditionExpression).toBe(snapshot().edges.find((e) => e.id === 'Flow_1')?.data?.conditionExpression);
+  });
+
   it('setting a default flow clears the other default from the same gateway', () => {
     const next = expectOk(updateConnection(snapshot(), 'Flow_3', { isDefault: true }));
     expect(next.edges.find((e) => e.id === 'Flow_3')?.data?.isDefault).toBe(true);

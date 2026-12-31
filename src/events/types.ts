@@ -1,4 +1,4 @@
-import type { BpmnNodeProperties, GatewayMode, BpmnNodeType, Point, ProcessMeta, Size } from '@/model';
+import type { FieldDirection, BpmnNodeProperties, GatewayMode, BpmnNodeType, Point, ProcessMeta, Size } from '@/model';
 
 export const CANVAS_EVENT_TYPES = [
   'element.added',
@@ -18,6 +18,7 @@ export const CANVAS_EVENT_TYPES = [
   'history.redo',
   'history.changed',
   'action.triggered',
+  'element.fieldClicked',
 ] as const;
 
 export type CanvasEventType = (typeof CANVAS_EVENT_TYPES)[number];
@@ -178,10 +179,22 @@ export interface ActionTriggeredDetail {
   /** The action's `id`, or its label when it has none. */
   actionId: string;
   label: string;
-  menu: EditorMenu;
+  /** `element` is the menu above an element on the canvas. */
+  menu: EditorMenu | 'element';
   /** Id and label of the palette category. Only present when `menu` is `category`. */
   categoryId?: string;
   categoryLabel?: string;
+  /** Id and host identifier of the element. Only present when `menu` is `element`. */
+  elementId?: string;
+  hostRef?: string | null;
+}
+
+/** The user clicked an input or output field in an element's field list. */
+export interface ElementFieldClickedDetail {
+  elementId: string;
+  hostRef: string | null;
+  direction: FieldDirection;
+  name: string;
 }
 
 export type CanvasEventDetail =
@@ -200,7 +213,8 @@ export type CanvasEventDetail =
   | SelectionChangedDetail
   | HistoryEntriesDetail
   | HistoryChangedDetail
-  | ActionTriggeredDetail;
+  | ActionTriggeredDetail
+  | ElementFieldClickedDetail;
 
 export interface CanvasEventBase {
   id: string;
@@ -226,6 +240,7 @@ export type CanvasEvent =
   | (CanvasEventBase & { type: 'history.undo'; detail: HistoryEntriesDetail })
   | (CanvasEventBase & { type: 'history.redo'; detail: HistoryEntriesDetail })
   | (CanvasEventBase & { type: 'history.changed'; detail: HistoryChangedDetail })
-  | (CanvasEventBase & { type: 'action.triggered'; detail: ActionTriggeredDetail });
+  | (CanvasEventBase & { type: 'action.triggered'; detail: ActionTriggeredDetail })
+  | (CanvasEventBase & { type: 'element.fieldClicked'; detail: ElementFieldClickedDetail });
 
 export type CanvasEventHandler = (event: CanvasEvent) => void;

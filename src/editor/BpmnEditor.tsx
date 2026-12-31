@@ -30,7 +30,7 @@ import {
 import { EDITOR_ROOT_CLASS, isEventForEditor, useEditorActivity } from './keyboardScope';
 import { captureDiagramSvg } from './exportSvg';
 import { resolveEditorUi, type EditorUiConfig } from './uiConfig';
-import { resolveEditorActions, toActionDetail, type EditorActions, type ResolvedEditorAction } from './hostActions';
+import { resolveEditorActions, toActionDetail, toElementActionDetail, type EditorActions, type ResolvedEditorAction } from './hostActions';
 import {
   checkHostErrors,
   checkMessages,
@@ -42,6 +42,61 @@ import {
   type HostErrors,
 } from './hostErrors';
 import {
+  checkElementFields,
+  checkFieldErrors,
+  fieldViolations,
+  fieldsOf,
+  NO_HOST_FIELDS,
+  paletteFieldsOf,
+  withElementFields,
+  withFieldErrors,
+  type HostFields,
+  type PaletteFields,
+} from './elementFields';
+import {
+  actionsOf,
+  checkElementActionsCommand,
+  currentIdOf,
+  NO_HOST_ACTIONS,
+  paletteActionsOf,
+  withElementActions,
+} from './elementActions';
+import {
+  checkElementStateCommand,
+  NO_HOST_STATES,
+  resolveElementStates,
+  statesOf,
+  withElementState,
+  type ElementState,
+} from './elementStates';
+import { ElementStatesContext, type ElementStatesView } from './elementStatesContext';
+import {
+  checkCanvasMode,
+  checkConnectionOnPath,
+  checkElementExecution,
+  EMPTY_EXECUTION_STORE,
+  followExecutionStore,
+  isCanvasMode,
+  overlayFromStore,
+  parseExecutionOverlay,
+  parseWorkflowExecution,
+  readOnlyError,
+  storeFromOverlay,
+  withConnectionOnPath,
+  withElementExecution,
+  withWorkflowExecution,
+  type CanvasMode,
+  type ElementExecution,
+  type ExecutionOverlay,
+  type ExecutionStore,
+  type WorkflowExecution,
+} from './executionOverlay';
+import { ExecutionContext, type ExecutionView } from './executionContext';
+import { WorkflowExecutionBadge } from './WorkflowExecutionBadge';
+import { ElementActionsContext, type ElementActionsMenu } from './elementActionsContext';
+import { checkFieldLinks, linkedFields, NO_HOST_LINKS, withFieldLinks } from './fieldLinks';
+import { FieldsContext, type FieldsActions, type OpenFields, type SelectedField } from './fieldsContext';
+import {
   buildValidation,
   createChangeQueue,
   sameValidation,
@@ -50,15 +105,17 @@ import {
 } from './validationState';
 import { GatewayModeContext } from './gatewayModeContext';
 import { AddConnectedElementMenu } from './AddConnectedElementMenu';
-import { canFollow, connectableTree, placeConnectedElement, renderedSize, type Box } from './connectedElement';
+import { canFollow, connectableTree, offeredAfter, placeConnectedElement, renderedSize, type Box } from './connectedElement';
 import { CONNECT_DRAG_THRESHOLD, ConnectHandleContext, type ConnectHandleActions, type ConnectSource } from './connectHandleContext';
 import { FlowActionsContext, type FlowActions } from './flowActionsContext';
-import { exportBpmnXml, getConverterByNodeType, importBpmnXml } from '@/bpmn';
+import { exportBpmnXml, getConverterByNodeType, importBpmnXml, type ExtensionNamespace } from '@/bpmn';
 import {
   ACTIONS_FOLDER_ID,
   addElementToFolder,
   addRevision2Elements,
   addRevision3Elements,
+  addRevision4Elements,
+  addRevision5Elements,
   collectPaletteIds,
   createDefaultPalette,
   PALETTE_REVISION,
@@ -70,6 +127,8 @@ import {
   saveCustomIconLibrary,
   splitEmbeddedIcons,
   type CustomIcon,
+  type ElementAction,
+  type ResolvedElementAction,
   type CustomIconLibrary,
   type PaletteFolder,
   flattenPaletteElements,
@@ -94,6 +153,10 @@ import {
   isGatewayMode,
   resolveGatewayMode,
   validateValidationConfig,
+  type ElementFields,
+  type FieldErrors,
+  type FieldLinks,
+  type FieldRef,
   type GatewayMode,
   type ResolvedValidationConfig,
   type ValidationConfig,
@@ -131,6 +194,7 @@ import {
   type CanvasEventType,
   type ConnectionSnapshot,
   type DiagramReplacedDetail,
+  type ElementFieldClickedDetail,
   type ElementSnapshot,
   type EventBus,
   type EventLogSettings,
@@ -208,6 +272,35 @@ export interface BpmnEditorHandle {
   setElementErrors(id: string, errors: string[]): CommandResult;
   /** Like `setElementErrors`, for errors that belong to the whole workflow. */
   setWorkflowErrors(errors: string[]): CommandResult;
+  /**
+   * Replaces the input and output fields of one element. `{}` shows none and `null` returns to
+   * the fields of its palette entry. Not an undo step, and not saved in the BPMN file.
+   */
+  setElementFields(id: string, fields: ElementFields | null): CommandResult;
+  /**
+   * Marks fields of one element invalid, replacing the field errors set before. `{}` clears
+   * them. They also count as errors of the element.
+   */
+  setFieldErrors(id: string, errors: FieldErrors): CommandResult;
+  /**
+   * Replaces the links from the inputs of one element to outputs of other elements. `{}` clears
+   * them. Selecting either end in the field list highlights the linked elements. Not an undo
+   * step, and not saved in the BPMN file.
+   */
+  setFieldLinks(id: string, links: FieldLinks): CommandResult;
+  /**
+   * Replaces the custom actions in the menu of one element. `[]` leaves only the built-in ones
+   * and `null` returns to the actions of its palette entry. Not an undo step, and not saved in
+   * the BPMN file.
+   */
+  setElementActions(id: string, actions: ElementAction[] | null): CommandResult;
+  /**
+   * Shows the badge of a state declared in `elementStates` on one element. Not an undo step,
+   * and not saved in the BPMN file.
+   */
+  addElementState(id: string, stateId: string): CommandResult;
+  /** Hides the badge of that state on the element. */
+  removeElementState(id: string, stateId: string): CommandResult;
   /** Centers the view on an element and keeps the current zoom. */
   scrollToElement(id: string): CommandResult;
 
@@ -240,6 +333,19 @@ export interface BpmnEditorHandle {
    * defaults. An invalid configuration keeps the current one and returns the errors.
    */
   loadValidationConfig(config: ValidationConfig | string | null): ValidationConfigLoadResult;
+
+  /** Switches between editor and execution mode. Overlay data is kept. */
+  setMode(mode: CanvasMode): CommandResult;
+  getMode(): CanvasMode;
+  /** Sets the workflow execution state and optional label. Null clears it. Not an undo step. */
+  setWorkflowExecution(value: WorkflowExecution | null): CommandResult;
+  /** Replaces the execution overlay of one element. Null clears it. Not an undo step. */
+  setElementExecution(id: string, value: ElementExecution | null): CommandResult;
+  /** Marks a sequence flow as taken, or clears that mark. Not an undo step. */
+  setConnectionOnPath(id: string, onPath: boolean): CommandResult;
+  /** Replaces the whole execution overlay. Null clears it. Not an undo step. */
+  setExecutionOverlay(overlay: ExecutionOverlay | null): CommandResult;
+  getExecutionOverlay(): ExecutionOverlay;
 }
 
 /** The palette the user is editing when no `paletteConfig` prop is given. */
@@ -256,7 +362,10 @@ function upgradeStoredPalette(saved: PaletteConfig): PaletteConfig {
   if (revision >= PALETTE_REVISION) return saved;
 
   const builtIn = createDefaultPalette();
-  const upgraded = addRevision3Elements(revision < 2 ? addRevision2Elements(saved, builtIn) : saved, builtIn);
+  let upgraded = revision < 2 ? addRevision2Elements(saved, builtIn) : saved;
+  if (revision < 3) upgraded = addRevision3Elements(upgraded, builtIn);
+  if (revision < 4) upgraded = addRevision4Elements(upgraded, builtIn);
+  upgraded = addRevision5Elements(upgraded, builtIn);
   localStorage.setItem(PALETTE_STORAGE_KEY, JSON.stringify(upgraded));
   localStorage.setItem(PALETTE_REVISION_STORAGE_KEY, String(PALETTE_REVISION));
   return upgraded;
@@ -270,7 +379,7 @@ function loadStoredPalette(): PaletteConfig {
   try {
     const raw = localStorage.getItem(PALETTE_STORAGE_KEY);
     if (raw) {
-      const result = parsePaletteJson(raw);
+      const result = parsePaletteJson(raw, { customIconIds: Object.keys(loadCustomIconLibrary()) });
       if (result.ok) return upgradeStoredPalette(result.config);
     }
     const legacyRaw = localStorage.getItem(LEGACY_ACTIONS_STORAGE_KEY);
@@ -431,6 +540,7 @@ function knownHostRefsOf(elements: ResolvedPaletteElement[]): Map<string, BpmnNo
 
 interface ValidationInputs {
   knownHostRefs: Map<string, BpmnNodeType>;
+  paletteFields: PaletteFields;
   config: ResolvedValidationConfig;
 }
 
@@ -438,6 +548,7 @@ function violationsOf(state: EditorSnapshot, inputs: ValidationInputs, hostError
   return [
     ...validateDiagram(flowToDiagram(state.process, state.nodes, state.edges), inputs),
     ...hostViolations(hostErrors, state.nodes.map((n) => n.id)),
+    ...fieldViolations(state.nodes, inputs.paletteFields, hostErrors.fields ?? NO_HOST_FIELDS),
   ];
 }
 
@@ -496,7 +607,7 @@ interface OpenTransaction {
 
 const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   function BpmnEditorInner(
-    { paletteConfig: paletteProp, validationConfig: validationProp, onValidationConfigError, formMode = 'schema', keyboardShortcuts = true, ui: uiProp, actions: actionsProp },
+    { paletteConfig: paletteProp, validationConfig: validationProp, onValidationConfigError, formMode = 'schema', keyboardShortcuts = true, ui: uiProp, actions: actionsProp, extensionNamespace, elementStates: statesProp, mode: modeProp = 'editor' },
     ref,
   ) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -525,6 +636,12 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   const [darkMode, setDarkMode] = useState(false);
   const ui = useMemo(() => resolveEditorUi(uiProp), [uiProp]);
   const actions = useMemo(() => resolveEditorActions(actionsProp), [actionsProp]);
+  const stateCatalog = useMemo(() => resolveElementStates(statesProp), [statesProp]);
+  const stateCatalogRef = useRef(stateCatalog);
+  stateCatalogRef.current = stateCatalog;
+  // Read when importing or exporting, where an invalid value is reported as an error.
+  const extensionNamespaceRef = useRef(extensionNamespace);
+  extensionNamespaceRef.current = extensionNamespace;
   const [commandOpen, setCommandOpen] = useState(false);
   /** The plus button whose element menu is open. */
   const [connectMenu, setConnectMenu] = useState<{ source: ConnectSource; anchor: HTMLElement } | null>(null);
@@ -565,6 +682,12 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   const transactionRef = useRef<OpenTransaction | null>(null);
   const [hostErrors, setHostErrorsState] = useState<HostErrors>(NO_HOST_ERRORS);
   const hostErrorsRef = useRef<HostErrors>(NO_HOST_ERRORS);
+  const [mode, setModeState] = useState<CanvasMode>(() => (isCanvasMode(modeProp) ? modeProp : 'editor'));
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const [executionStore, setExecutionStoreState] = useState<ExecutionStore>(EMPTY_EXECUTION_STORE);
+  const executionStoreRef = useRef<ExecutionStore>(EMPTY_EXECUTION_STORE);
+  const execution = mode === 'execution';
 
   const colorByHostRef = useMemo(() => {
     const map = new Map<string, string>();
@@ -575,13 +698,18 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   }, [paletteElements]);
 
   const knownHostRefs = useMemo(() => knownHostRefsOf(paletteElements), [paletteElements]);
+  const paletteFields = useMemo(() => paletteFieldsOf(paletteElements), [paletteElements]);
+  const paletteActions = useMemo(() => paletteActionsOf(paletteElements), [paletteElements]);
+  const [openFields, setOpenFields] = useState<OpenFields | null>(null);
+  // Tied to one opening of the list, so closing or reopening it drops the selection.
+  const [fieldSelection, setFieldSelection] = useState<{ open: OpenFields; field: FieldRef } | null>(null);
 
   const [initialValidation] = useState(() => validateValidationConfig(validationProp));
   const [validationConfig, setValidationConfig] = useState<ResolvedValidationConfig>(
     initialValidation.ok ? initialValidation.resolved : DEFAULT_VALIDATION_CONFIG,
   );
   /** Latest inputs, so several changes in one tick each validate against the right ones. */
-  const validationInputsRef = useRef<ValidationInputs>({ knownHostRefs, config: validationConfig });
+  const validationInputsRef = useRef<ValidationInputs>({ knownHostRefs, paletteFields, config: validationConfig });
   const [changes] = useState(() =>
     createChangeQueue(() => validationOf(getPresent(), validationInputsRef.current, hostErrorsRef.current)),
   );
@@ -633,9 +761,9 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
 
   useEffect(() => {
     if (validationInputsRef.current.knownHostRefs !== knownHostRefs) {
-      setValidationInputs({ knownHostRefs }, true);
+      setValidationInputs({ knownHostRefs, paletteFields }, true);
     }
-  }, [knownHostRefs, setValidationInputs]);
+  }, [knownHostRefs, paletteFields, setValidationInputs]);
 
   const loadValidationConfig = useCallback(
     (config: unknown): ValidationConfigLoadResult => {
@@ -670,6 +798,28 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
     setHostErrorsState(next);
   }, [changes]);
 
+  const setExecutionStore = useCallback((next: ExecutionStore) => {
+    if (next === executionStoreRef.current) return;
+    executionStoreRef.current = next;
+    setExecutionStoreState(next);
+  }, []);
+
+  const applyMode = useCallback((next: CanvasMode) => {
+    modeRef.current = next;
+    setModeState(next);
+    if (next === 'execution') {
+      setCommandOpen(false);
+      setValidationOpen(false);
+      setEventLogOpen(false);
+      setEditingFlowId(null);
+      setConnectMenu(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isCanvasMode(modeProp)) applyMode(modeProp);
+  }, [modeProp, applyMode]);
+
   /** Pending panel edits are committed first, so the host sees them before the action. */
   const triggerAction = useCallback(
     (menu: EditorMenu, action: ResolvedEditorAction, category?: { id: string; label: string }) => {
@@ -702,11 +852,11 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
       const transaction = transactionRef.current;
       if (transaction) {
         // Follow each step, so a later command in the transaction finds the new ids.
+        const hostEvents = diffSnapshots(snapshotOf(getPresent()), snapshotOf(next), 'host', transaction.id);
         if (hostErrorsRef.current !== NO_HOST_ERRORS) {
-          setHostErrors(
-            followHostErrors(hostErrorsRef.current, diffSnapshots(snapshotOf(getPresent()), snapshotOf(next), 'host', transaction.id)),
-          );
+          setHostErrors(followHostErrors(hostErrorsRef.current, hostEvents));
         }
+        setExecutionStore(followExecutionStore(executionStoreRef.current, hostEvents));
         if (transaction.pushed) {
           amendHistory(next, hostEntries);
         } else {
@@ -725,11 +875,12 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
         return;
       }
       setHostErrors(followHostErrors(hostErrorsRef.current, events));
+      setExecutionStore(followExecutionStore(executionStoreRef.current, events));
       pushHistory(next, { hostEntries, baseline: options.baseline });
       startAction(cause, transactionId);
       enqueueEvents(events, next);
     },
-    [changes, getPresent, pushHistory, amendHistory, replaceHistory, startAction, enqueueEvents, setHostErrors],
+    [changes, getPresent, pushHistory, amendHistory, replaceHistory, startAction, enqueueEvents, setHostErrors, setExecutionStore],
   );
 
   /** Stages a delete so the edge and node removals React Flow reports separately become one step. */
@@ -758,6 +909,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
       changes.init();
       const diagramEvents = diffSnapshots(snapshotOf(step.before), snapshotOf(step.after), cause, transactionId);
       setHostErrors(followHostErrors(hostErrorsRef.current, diagramEvents));
+      setExecutionStore(followExecutionStore(executionStoreRef.current, diagramEvents));
       replaceHistory(applySelection(step.after, carrySelection(selection, diagramEvents)));
       if (step.hostEntries.length === 0) {
         enqueueEvents(diagramEvents, step.after);
@@ -771,10 +923,11 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
         enqueueEvents([...diagramEvents, createEvent('history.redo', { entries }, cause, transactionId)], step.after);
       }
     },
-    [changes, startAction, replaceHistory, enqueueEvents, setHostErrors],
+    [changes, startAction, replaceHistory, enqueueEvents, setHostErrors, setExecutionStore],
   );
 
   const performUndo = useCallback(() => {
+    if (modeRef.current === 'execution') return;
     commitRegistry.flushAll();
     if (transactionRef.current) return;
     const selection = selectionOf(getPresent().nodes, getPresent().edges);
@@ -783,6 +936,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   }, [commitRegistry, getPresent, undoHistory, applyHistoryStep]);
 
   const performRedo = useCallback(() => {
+    if (modeRef.current === 'execution') return;
     commitRegistry.flushAll();
     if (transactionRef.current) return;
     const selection = selectionOf(getPresent().nodes, getPresent().edges);
@@ -808,6 +962,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   /** Runs a host command against the latest state. Pending panel edits are committed first. */
   const runCommand = useCallback(
     (compute: (state: EditorSnapshot) => CommandOutcome): CommandResult => {
+      if (modeRef.current === 'execution') return { ok: false, error: readOnlyError() };
       commitRegistry.flushAll();
       const outcome = compute(getPresent());
       if (!outcome.ok) return { ok: false, error: outcome.error };
@@ -831,6 +986,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
 
   const recordChange = useCallback(
     (entry: HostEntryRecord): CommandResult => {
+      if (modeRef.current === 'execution') return { ok: false, error: readOnlyError() };
       const cloned = cloneHostEntry(entry);
       if (!cloned) {
         return {
@@ -850,6 +1006,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
 
   const runTransaction = useCallback(
     (fn: () => void) => {
+      if (modeRef.current === 'execution') return;
       // A nested call joins the transaction that is already open.
       if (transactionRef.current) {
         fn();
@@ -907,10 +1064,8 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
       if (!result.ok) return { ok: false, errors: result.errors.map((error) => ({ ...error })) };
       setPaletteDirty(false);
       // Commands right after this one must see the new palette's host refs.
-      setValidationInputs(
-        { knownHostRefs: knownHostRefsOf(flattenPaletteElements(resolvePaletteTree(result.config))) },
-        true,
-      );
+      const elements = flattenPaletteElements(resolvePaletteTree(result.config));
+      setValidationInputs({ knownHostRefs: knownHostRefsOf(elements), paletteFields: paletteFieldsOf(elements) }, true);
       return { ok: true };
     },
     [applyPaletteResult, setValidationInputs],
@@ -919,6 +1074,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   const replaceDiagram = useCallback(
     (diagram: BpmnDiagram, cause: 'new' | 'import') => {
       setConnectMenu(null);
+      setOpenFields(null);
       commitRegistry.flushAll();
       const { nodes: nextNodes, edges: nextEdges } = diagramToFlow(diagram);
       const next: EditorSnapshot = {
@@ -927,10 +1083,11 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
         edges: nextEdges,
       };
       setHostErrors(NO_HOST_ERRORS);
+      setExecutionStore(EMPTY_EXECUTION_STORE);
       resetHistory(next);
       publishDiagramReplaced(next, cause);
     },
-    [commitRegistry, colorByHostRef, resetHistory, publishDiagramReplaced, setHostErrors],
+    [commitRegistry, colorByHostRef, resetHistory, publishDiagramReplaced, setHostErrors, setExecutionStore],
   );
 
   const newDiagram = useCallback(() => {
@@ -942,7 +1099,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   /** Shared by the toolbar and the host. Throws when the XML cannot be imported. */
   const loadDiagramXml = useCallback(
     async (xml: string) => {
-      const diagram = await importBpmnXml(xml);
+      const diagram = await importBpmnXml(xml, extensionNamespaceRef.current);
       replaceDiagram(diagram, 'import');
       setErrorMessage(null);
       requestAnimationFrame(() => fitView({ padding: 0.25, duration: 300 }));
@@ -966,7 +1123,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   const exportDiagram = useCallback((): Promise<string> => {
     commitRegistry.flushAll();
     const state = getPresent();
-    return exportBpmnXml(flowToDiagram(state.process, state.nodes, state.edges));
+    return exportBpmnXml(flowToDiagram(state.process, state.nodes, state.edges), extensionNamespaceRef.current);
   }, [commitRegistry, getPresent]);
 
   const exportSvg = useCallback(async (): Promise<string> => {
@@ -999,6 +1156,89 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
     [getPresent, setHostErrors, publishValidation],
   );
 
+  const updateHostFields = useCallback(
+    (next: HostFields): CommandResult => {
+      if (next !== (hostErrorsRef.current.fields ?? NO_HOST_FIELDS)) {
+        setHostErrors({ ...hostErrorsRef.current, fields: next });
+        if (!sameValidation(changes.current(), validationOf(getPresent(), validationInputsRef.current, hostErrorsRef.current))) {
+          publishValidation();
+        }
+      }
+      return { ok: true };
+    },
+    [changes, getPresent, setHostErrors, publishValidation],
+  );
+
+  const setElementFields = useCallback(
+    (id: string, fields: ElementFields | null): CommandResult => {
+      const error = checkElementFields(id, getPresent().nodes.find((n) => n.id === id), fields);
+      if (error) return { ok: false, error };
+      return updateHostFields(withElementFields(hostErrorsRef.current.fields ?? NO_HOST_FIELDS, id, fields));
+    },
+    [getPresent, updateHostFields],
+  );
+
+  const setFieldErrors = useCallback(
+    (id: string, errors: FieldErrors): CommandResult => {
+      const error = checkFieldErrors(id, getPresent().nodes.find((n) => n.id === id), errors);
+      if (error) return { ok: false, error };
+      return updateHostFields(withFieldErrors(hostErrorsRef.current.fields ?? NO_HOST_FIELDS, id, errors));
+    },
+    [getPresent, updateHostFields],
+  );
+
+  const setFieldLinks = useCallback(
+    (id: string, links: FieldLinks): CommandResult => {
+      const error = checkFieldLinks(id, getPresent().nodes, links);
+      if (error) return { ok: false, error };
+      const current = hostErrorsRef.current.links ?? NO_HOST_LINKS;
+      const next = withFieldLinks(current, id, links);
+      if (next !== current) setHostErrors({ ...hostErrorsRef.current, links: next });
+      return { ok: true };
+    },
+    [getPresent, setHostErrors],
+  );
+
+  const setElementActions = useCallback(
+    (id: string, actions: ElementAction[] | null): CommandResult => {
+      const error = checkElementActionsCommand(id, getPresent().nodes.some((n) => n.id === id), actions);
+      if (error) return { ok: false, error };
+      const current = hostErrorsRef.current.actions ?? NO_HOST_ACTIONS;
+      const next = withElementActions(current, id, actions);
+      if (next !== current) setHostErrors({ ...hostErrorsRef.current, actions: next });
+      return { ok: true };
+    },
+    [getPresent, setHostErrors],
+  );
+
+  const toggleElementState = useCallback(
+    (id: string, stateId: string, shown: boolean): CommandResult => {
+      const exists = getPresent().nodes.some((n) => n.id === id);
+      const error = checkElementStateCommand(id, exists, stateId, stateCatalogRef.current);
+      if (error) return { ok: false, error };
+      const current = hostErrorsRef.current.states ?? NO_HOST_STATES;
+      const next = withElementState(current, id, stateId, shown);
+      if (next !== current) setHostErrors({ ...hostErrorsRef.current, states: next });
+      return { ok: true };
+    },
+    [getPresent, setHostErrors],
+  );
+
+  /** Like `triggerAction`. A pending edit may change the element's id, so the new one is reported. */
+  const triggerElementAction = useCallback(
+    (nodeId: string, action: ResolvedElementAction) => {
+      const before = getPresent();
+      commitRegistry.flushAll();
+      const state = getPresent();
+      const id = state === before ? nodeId : currentIdOf(nodeId, diffSnapshots(snapshotOf(before), snapshotOf(state), 'edit', ''));
+      const node = state.nodes.find((n) => n.id === id);
+      if (!node) return;
+      const detail = toElementActionDetail(action, { id, hostRef: node.data.hostRef });
+      enqueueEvents([createEvent('action.triggered', detail, 'edit', createTransactionId())]);
+    },
+    [commitRegistry, getPresent, enqueueEvents],
+  );
+
   const setWorkflowErrors = useCallback(
     (errors: string[]): CommandResult => {
       const error = checkMessages(errors);
@@ -1023,6 +1263,61 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
       return { ok: true };
     },
     [getPresent, setCenter, getZoom],
+  );
+
+  const setMode = useCallback(
+    (next: CanvasMode): CommandResult => {
+      const error = checkCanvasMode(next);
+      if (error) return { ok: false, error };
+      applyMode(next);
+      return { ok: true };
+    },
+    [applyMode],
+  );
+
+  const setWorkflowExecution = useCallback(
+    (value: WorkflowExecution | null): CommandResult => {
+      const parsed = parseWorkflowExecution(value);
+      if (!parsed.ok) return parsed;
+      setExecutionStore(withWorkflowExecution(executionStoreRef.current, parsed.value));
+      return { ok: true };
+    },
+    [setExecutionStore],
+  );
+
+  const setElementExecution = useCallback(
+    (id: string, value: ElementExecution | null): CommandResult => {
+      const parsed = checkElementExecution(id, getPresent().nodes.some((n) => n.id === id), value);
+      if (!parsed.ok) return parsed;
+      setExecutionStore(withElementExecution(executionStoreRef.current, id, parsed.value));
+      return { ok: true };
+    },
+    [getPresent, setExecutionStore],
+  );
+
+  const setConnectionOnPath = useCallback(
+    (id: string, onPath: boolean): CommandResult => {
+      const error = checkConnectionOnPath(id, getPresent().edges.some((e) => e.id === id), onPath);
+      if (error) return { ok: false, error };
+      setExecutionStore(withConnectionOnPath(executionStoreRef.current, id, onPath));
+      return { ok: true };
+    },
+    [getPresent, setExecutionStore],
+  );
+
+  const setExecutionOverlay = useCallback(
+    (overlay: ExecutionOverlay | null): CommandResult => {
+      const state = getPresent();
+      const parsed = parseExecutionOverlay(
+        overlay,
+        new Set(state.nodes.map((n) => n.id)),
+        new Set(state.edges.map((e) => e.id)),
+      );
+      if (!parsed.ok) return parsed;
+      setExecutionStore(storeFromOverlay(parsed.value));
+      return { ok: true };
+    },
+    [getPresent, setExecutionStore],
   );
 
   useImperativeHandle(
@@ -1051,6 +1346,12 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
       updateProcess: (patch) => runCommand((state) => updateProcess(state, patch)),
       select: runSelect,
       setElementErrors,
+      setElementFields,
+      setFieldErrors,
+      setFieldLinks,
+      setElementActions,
+      addElementState: (id, stateId) => toggleElementState(id, stateId, true),
+      removeElementState: (id, stateId) => toggleElementState(id, stateId, false),
       scrollToElement,
       newDiagram,
       importDiagram,
@@ -1063,13 +1364,30 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
       canUndo: canUndoNow,
       canRedo: canRedoNow,
       loadPalette,
+      setMode,
+      getMode: () => modeRef.current,
+      setWorkflowExecution,
+      setElementExecution,
+      setConnectionOnPath,
+      setExecutionOverlay,
+      getExecutionOverlay: () => overlayFromStore(executionStoreRef.current),
     }),
     [
       loadPalette,
+      setMode,
+      setWorkflowExecution,
+      setElementExecution,
+      setConnectionOnPath,
+      setExecutionOverlay,
       changes,
       setWorkflowErrors,
       loadValidationConfig,
       setElementErrors,
+      setElementFields,
+      setFieldErrors,
+      setFieldLinks,
+      setElementActions,
+      toggleElementState,
       scrollToElement,
       newDiagram,
       importDiagram,
@@ -1093,15 +1411,22 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   const lastSelectionRef = useRef<SelectionIds>(selection);
   const lastHistoryFlagsRef = useRef({ canUndo: history.canUndo, canRedo: history.canRedo });
 
+  /** A field click that waits for the selection it caused. */
+  const pendingFieldClick = useRef<ElementFieldClickedDetail | null>(null);
+
   // selection.changed: once per render in which the selected set differs (R4.2, R4.3).
   useEffect(() => {
     const previous = lastSelectionRef.current;
     if (sameSelection(previous, selection)) return;
     lastSelectionRef.current = selection;
     const { cause, transactionId } = currentActionContext();
-    enqueueEvents([
-      createEvent('selection.changed', { ...selection, previous }, cause, transactionId),
-    ]);
+    const events = [createEvent('selection.changed', { ...selection, previous }, cause, transactionId)];
+    const clicked = pendingFieldClick.current;
+    pendingFieldClick.current = null;
+    if (clicked && selection.elementIds.includes(clicked.elementId)) {
+      events.push(createEvent('element.fieldClicked', clicked, 'edit', transactionId));
+    }
+    enqueueEvents(events);
     // `selectionKey` captures every change to `selection`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectionKey]);
@@ -1208,6 +1533,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+      if (modeRef.current === 'execution') return;
       if (!isEventForEditor(event, rootRef.current)) return;
       const target = event.target as Node;
       if (isTextEntryTarget(target)) return;
@@ -1236,13 +1562,14 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
       const mod = event.metaKey || event.ctrlKey;
       if (mod && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setCommandOpen((v) => !v);
+        if (modeRef.current !== 'execution') setCommandOpen((v) => !v);
         return;
       }
 
       if (isTextEntryTarget(target)) return;
 
       if (!mod) return;
+      if (modeRef.current === 'execution') return;
 
       if (event.key.toLowerCase() === 'z' && !event.shiftKey) {
         event.preventDefault();
@@ -1291,8 +1618,8 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   const existingHostRefs = useMemo(() => new Set(knownHostRefs.keys()), [knownHostRefs]);
 
   const violations = useMemo(
-    () => violationsOf({ process, nodes, edges }, { knownHostRefs, config: validationConfig }, hostErrors),
-    [process, nodes, edges, knownHostRefs, validationConfig, hostErrors],
+    () => violationsOf({ process, nodes, edges }, { knownHostRefs, paletteFields, config: validationConfig }, hostErrors),
+    [process, nodes, edges, knownHostRefs, paletteFields, validationConfig, hostErrors],
   );
   const workflowViolations = useMemo(() => {
     const ids = new Set(nodes.map((n) => n.id));
@@ -1310,24 +1637,84 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
       errorsByNode.set(v.elementId, list);
     }
     return nodes.map((node) => {
-      const errors = errorsByNode.get(node.id);
+      const errors = execution ? undefined : errorsByNode.get(node.id);
       const moded = hasGatewayMode(node.type);
-      if (!errors && !moded) return node;
+      const fields = execution ? undefined : fieldsOf(node, paletteFields, hostErrors.fields ?? NO_HOST_FIELDS);
+      if (!errors && !moded && !fields) return node;
       return {
         ...node,
         data: {
           ...node.data,
+          ...(fields ? { fields } : {}),
           ...(errors ? { errors } : {}),
           ...(moded ? { gatewayMode: gatewayModeOf(node, flowCounts) } : {}),
         },
       };
     });
-  }, [nodes, violations, flowCounts]);
+  }, [nodes, violations, flowCounts, paletteFields, hostErrors, execution]);
 
   const setSelection = useCallback(
     (next: SelectionIds) => replaceHistory(applySelection(getPresent(), next)),
     [getPresent, replaceHistory],
   );
+
+  const hostLinks = hostErrors.links ?? NO_HOST_LINKS;
+  const selectedField = useMemo<SelectedField | null>(() => {
+    if (!openFields || fieldSelection?.open !== openFields) return null;
+    const { field } = fieldSelection;
+    return { field, linked: linkedFields(hostLinks, renderedNodes, openFields.nodeId, field) };
+  }, [openFields, fieldSelection, hostLinks, renderedNodes]);
+
+  const fieldsActions = useMemo<FieldsActions>(
+    () => ({
+      open: openFields,
+      selected: selectedField,
+      glowing: new Set(selectedField?.linked.map((l) => l.elementId)),
+      show: setOpenFields,
+      click: (nodeId, field) => {
+        commitRegistry.flushAll();
+        const state = getPresent();
+        const node = state.nodes.find((n) => n.id === nodeId);
+        if (!node) return;
+        if (openFields?.nodeId === nodeId) setFieldSelection({ open: openFields, field });
+        const detail: ElementFieldClickedDetail = { elementId: nodeId, hostRef: node.data.hostRef ?? null, ...field };
+        const next: SelectionIds = { elementIds: [nodeId], connectionIds: [] };
+        if (sameSelection(lastSelectionRef.current, next)) {
+          setSelection(next);
+          enqueueEvents([createEvent('element.fieldClicked', detail, 'edit', createTransactionId())]);
+          return;
+        }
+        pendingFieldClick.current = detail;
+        startAction('edit');
+        setSelection(next);
+      },
+    }),
+    [openFields, selectedField, commitRegistry, getPresent, setSelection, enqueueEvents, startAction],
+  );
+
+  const hostActions = hostErrors.actions ?? NO_HOST_ACTIONS;
+  const elementActionsMenu = useMemo<ElementActionsMenu>(() => {
+    const byNode = new Map<string, readonly ResolvedElementAction[]>();
+    if (paletteActions.size > 0 || hostActions.active.size > 0) {
+      for (const node of nodes) {
+        const list = actionsOf(node, paletteActions, hostActions);
+        if (list.length > 0) byNode.set(node.id, list);
+      }
+    }
+    return { byNode, library: customIcons, trigger: triggerElementAction };
+  }, [nodes, paletteActions, hostActions, customIcons, triggerElementAction]);
+
+  const hostStates = hostErrors.states ?? NO_HOST_STATES;
+  const elementStatesView = useMemo<ElementStatesView>(() => {
+    const byNode = new Map<string, readonly ElementState[]>();
+    for (const id of hostStates.active.keys()) byNode.set(id, statesOf(id, stateCatalog, hostStates));
+    return { byNode, library: customIcons };
+  }, [stateCatalog, hostStates, customIcons]);
+
+  const executionView = useMemo<ExecutionView>(() => {
+    const overlay = overlayFromStore(executionStore);
+    return { execution, overlay, path: new Set(overlay.path) };
+  }, [execution, executionStore]);
 
   const handleSelectViolation = useCallback(
     (elementId: string) => {
@@ -1362,6 +1749,12 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
 
   const onNodesChange = useCallback(
     (changes: NodeChange<FlowBpmnNode>[]) => {
+      if (modeRef.current === 'execution') {
+        // Dimension updates are view measurements, not edits. The minimap skips nodes
+        // that have no measured size, so those updates still have to land.
+        changes = changes.filter((change) => change.type === 'select' || change.type === 'dimensions');
+        if (changes.length === 0) return;
+      }
       const state = getPresent();
       const hasRemove = changes.some((c) => c.type === 'remove');
       let nextNodes = applyNodeChanges(changes, state.nodes);
@@ -1373,7 +1766,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
           resized.set(change.id, change.dimensions);
         }
       }
-      if (resized.size > 0) {
+      if (resized.size > 0 && modeRef.current !== 'execution') {
         nextNodes = nextNodes.map((node) => {
           const dims = resized.get(node.id);
           if (!dims || node.type !== 'subProcess') return node;
@@ -1497,6 +1890,10 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
 
   const onEdgesChange = useCallback(
     (changes: EdgeChange<FlowBpmnEdge>[]) => {
+      if (modeRef.current === 'execution') {
+        changes = changes.filter((change) => change.type === 'select');
+        if (changes.length === 0) return;
+      }
       const state = getPresent();
       const hasRemove = changes.some((c) => c.type === 'remove');
       const nextEdges = applyEdgeChanges(changes, state.edges);
@@ -1546,6 +1943,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
 
   const onConnect = useCallback(
     (connection: Connection) => {
+      if (modeRef.current === 'execution') return;
       if (!connection.source || !connection.target) return;
       if (!isValidConnection(connection)) return;
 
@@ -1702,9 +2100,10 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   const closeConnectMenu = useCallback(() => setConnectMenu(null), []);
   const connectSource = connectMenu ? nodes.find((n) => n.id === connectMenu.source.nodeId) : undefined;
   const connectInsideFrame = Boolean(connectSource?.parentId);
+  const connectSourceType = connectSource?.type;
   const connectableCategories = useMemo(
-    () => connectableTree(paletteTree, connectInsideFrame),
-    [paletteTree, connectInsideFrame],
+    () => connectableTree(paletteTree, connectInsideFrame, offeredAfter(connectSourceType, validationConfig)),
+    [paletteTree, connectInsideFrame, connectSourceType, validationConfig],
   );
   useEffect(() => {
     if (connectMenu && !connectSource) setConnectMenu(null);
@@ -1750,7 +2149,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   }, []);
 
   const handleAddElement = useCallback(
-    ({ name, type, icon, hostRef }: AddElementPayload) => {
+    ({ name, type, icon, hostRef, actions }: AddElementPayload) => {
       const folderId = addTargetFolderId;
       const converter = getConverterByNodeType(type);
       if (!folderId || !converter) return;
@@ -1760,9 +2159,11 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
           label: name,
           bpmnType: converter.bpmnType,
           ...(converter.eventDefinition ? { eventDefinition: converter.eventDefinition } : {}),
+          ...(converter.taskDefinition ? { taskDefinition: converter.taskDefinition } : {}),
           icon,
           defaultName: name,
           ...(hostRef ? { hostRef } : {}),
+          ...(actions?.length ? { actions } : {}),
         }),
       );
       setPaletteDirty(true);
@@ -1816,6 +2217,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   const onDrop = useCallback(
     (event: DragEvent<HTMLDivElement>) => {
       event.preventDefault();
+      if (modeRef.current === 'execution') return;
       const nodeType = event.dataTransfer.getData('application/bpmn-node-type') as BpmnNodeType;
       if (!nodeType) return;
 
@@ -1838,6 +2240,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
   /** Applies a panel edit. Invalid edits are already blocked by the panel, so errors are ignored. */
   const applyPanelEdit = useCallback(
     (compute: (state: EditorSnapshot) => CommandOutcome) => {
+      if (modeRef.current === 'execution') return;
       const outcome = compute(getPresent());
       if (outcome.ok) commit(outcome.next, { skipIfUnchanged: true });
     },
@@ -1866,6 +2269,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
     [applyPanelEdit],
   );
 
+  const [editingFlowId, setEditingFlowId] = useState<string | null>(null);
   const flowActions = useMemo<FlowActions>(
     () => ({
       setDefault: (edgeId, isDefault) => {
@@ -1873,8 +2277,22 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
         handleUpdateEdge(edgeId, { isDefault });
       },
       select: (edgeId) => setSelection({ elementIds: [], connectionIds: [edgeId] }),
+      editingId: editingFlowId,
+      startEdit: (edgeId) => {
+        if (modeRef.current === 'execution') return;
+        commitRegistry.flushAll();
+        setSelection({ elementIds: [], connectionIds: [edgeId] });
+        setEditingFlowId(edgeId);
+      },
+      commitEdit: (edgeId, name) => {
+        setEditingFlowId(null);
+        const edge = getPresent().edges.find((e) => e.id === edgeId);
+        // Compared as shown, so a label from an import with spaces around it can still be kept.
+        if (edge && name !== (edge.data?.name ?? '').trim()) handleUpdateEdge(edgeId, { name });
+      },
+      cancelEdit: () => setEditingFlowId(null),
     }),
-    [commitRegistry, handleUpdateEdge, setSelection],
+    [editingFlowId, commitRegistry, getPresent, handleUpdateEdge, setSelection],
   );
 
   const handleDeleteSelected = useCallback(() => {
@@ -1941,11 +2359,15 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
     <GatewayModeContext.Provider value={handleGatewayMode}>
     <FlowActionsContext.Provider value={flowActions}>
     <ConnectHandleContext.Provider value={connectHandleActions}>
+    <FieldsContext.Provider value={fieldsActions}>
+    <ElementActionsContext.Provider value={elementActionsMenu}>
+    <ElementStatesContext.Provider value={elementStatesView}>
+    <ExecutionContext.Provider value={executionView}>
     <div
       ref={rootRef}
-      className={`${EDITOR_ROOT_CLASS}${darkMode ? ' dark' : ''}`}
+      className={`${EDITOR_ROOT_CLASS}${darkMode ? ' dark' : ''}${execution ? ' execution-mode' : ''}`}
     >
-      {ui.toolbar.visible && (
+      {!execution && ui.toolbar.visible && (
         <Toolbar
           processName={process.name}
           darkMode={darkMode}
@@ -1987,6 +2409,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
       )}
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {!execution && (
         <Palette
           categories={paletteTree}
           library={customIcons}
@@ -2007,6 +2430,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
           errors={paletteErrors}
           onDismissErrors={() => setPaletteErrors([])}
         />
+        )}
 
         <main ref={canvasRef} className="relative min-w-0 flex-1" onDrop={onDrop} onDragOver={onDragOver}>
           <ReactFlow<FlowBpmnNode, FlowBpmnEdge>
@@ -2019,12 +2443,16 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
             onNodeDragStart={onNodeDragStart}
             onNodeDragStop={onNodeDragStop}
             onConnect={onConnect}
+            onEdgeDoubleClick={(_, edge) => { if (!execution) flowActions.startEdit?.(edge.id); }}
             onConnectStart={closeConnectMenu}
             connectOnClick={false}
             connectionDragThreshold={CONNECT_DRAG_THRESHOLD}
             onConnectEnd={onConnectEnd}
             isValidConnection={isValidConnection}
-            snapToGrid={snapToGrid}
+            nodesDraggable={!execution}
+            nodesConnectable={!execution}
+            edgesReconnectable={false}
+            snapToGrid={execution ? false : snapToGrid}
             snapGrid={[20, 20]}
             deleteKeyCode={null}
             panActivationKeyCode={editorActive ? 'Space' : null}
@@ -2049,8 +2477,15 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
                 onToggleSnapToGrid={() => setSnapToGrid((v) => !v)}
                 onUndo={performUndo}
                 onRedo={performRedo}
+                execution={execution}
               />
             </Panel>
+
+            {execution && (
+              <Panel position="top-left" className="!m-4">
+                <WorkflowExecutionBadge workflow={executionView.overlay.workflow} />
+              </Panel>
+            )}
 
             <MiniMap
               pannable
@@ -2063,27 +2498,27 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
             />
           </ReactFlow>
 
-          <EventLogPanel
+          {!execution && <EventLogPanel
             open={ui.toolbar.eventLog && eventLogOpen}
             entries={eventLog}
             settings={eventLogSettings}
             onClose={() => setEventLogOpen(false)}
             onClear={() => setEventLog([])}
             onSettingsChange={setEventLogSettings}
-          />
+          />}
 
-          {!ui.toolbar.validate && !validationOpen && (
+          {!execution && !ui.toolbar.validate && !validationOpen && (
             <WorkflowErrorsIndicator violations={workflowViolations} onOpen={() => setValidationOpen(true)} />
           )}
-          <ValidationPanel
+          {!execution && <ValidationPanel
             open={validationOpen}
             violations={violations}
             onClose={() => setValidationOpen(false)}
             onSelect={handleSelectViolation}
-          />
+          />}
         </main>
 
-        {formMode === 'schema' && (
+        {!execution && formMode === 'schema' && (
           <PropertiesPanel
             process={process}
             selectedNode={selectedNode}
@@ -2100,7 +2535,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
         )}
       </div>
 
-      {connectMenu && connectSource && (
+      {!execution && connectMenu && connectSource && (
         <AddConnectedElementMenu
           key={`${connectMenu.source.nodeId}:${connectMenu.source.handleId}`}
           anchor={connectMenu.anchor}
@@ -2114,7 +2549,7 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
       <Toast toast={toast} onDismiss={dismissToast} />
 
       <CommandPalette
-        open={commandOpen}
+        open={!execution && commandOpen}
         darkMode={darkMode}
         elements={paletteElements}
         library={customIcons}
@@ -2155,6 +2590,10 @@ const BpmnEditorInner = forwardRef<BpmnEditorHandle, BpmnEditorProps>(
         onChange={handleImportPalette}
       />
     </div>
+    </ExecutionContext.Provider>
+    </ElementStatesContext.Provider>
+    </ElementActionsContext.Provider>
+    </FieldsContext.Provider>
     </ConnectHandleContext.Provider>
     </FlowActionsContext.Provider>
     </GatewayModeContext.Provider>
@@ -2186,6 +2625,14 @@ export interface BpmnEditorProps {
    * publishes an `action.triggered` event.
    */
   actions?: EditorActions;
+  /** States the host can show as badges on elements with `addElementState`. */
+  elementStates?: ElementState[];
+  /**
+   * XML namespace and prefix of the `hostRef` and `taskType` attributes in BPMN files. Defaults
+   * to `bpe` and `https://bpmn-editor.dev/schema/1.0`. Import reads both this and the default
+   * namespace. With an invalid value, import and export fail.
+   */
+  extensionNamespace?: ExtensionNamespace;
   /**
    * Validation rules as an object or a JSON string. Omitted rules keep their defaults.
    * A later change replaces what `loadValidationConfig` loaded.
@@ -2193,6 +2640,11 @@ export interface BpmnEditorProps {
   validationConfig?: ValidationConfig | string;
   /** Called when the `validationConfig` prop is rejected. Defaults to logging the errors. */
   onValidationConfigError?: (errors: ValidationConfigError[]) => void;
+  /**
+   * `editor`: the current canvas. `execution`: view-only progress canvas. Default `editor`.
+   * A later change, or `setMode` on the handle, switches the running instance.
+   */
+  mode?: CanvasMode;
 }
 
 export const BpmnEditor = forwardRef<BpmnEditorHandle, BpmnEditorProps>(

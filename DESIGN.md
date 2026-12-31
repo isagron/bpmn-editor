@@ -32,9 +32,18 @@ All colors are defined as semantic CSS variables in `src/editor/styles.css` unde
 | `--node-parallel` | `#0ea5e9` (sky-500) | `#38bdf8` (sky-400) | Parallel gateway accent |
 | `--node-router` | `#d946ef` (fuchsia-500) | `#e879f9` (fuchsia-400) | Multi Router (inclusive gateway) accent |
 | `--node-user` | `#0d9488` (teal-600) | `#2dd4bf` (teal-400) | User task accent |
-| `--node-catch` | `#ea580c` (orange-600) | `#fb923c` (orange-400) | Timer, Schedule and Message (intermediate catch) event accent |
+| `--node-catch` | `#ea580c` (orange-600) | `#fb923c` (orange-400) | Timer, Schedule and Message (intermediate catch) event accent, and Event-Based Gateway |
 | `--edge-stroke` | `#a1a1aa` (zinc-400) | `#52525b` (zinc-600) | Default smooth-step edge |
 | `--danger` | `#e11d48` (rose-600) | `#fb7185` (rose-400) | Error state & validation |
+| `--dependency` | `#0891b2` (cyan-600) | `#22d3ee` (cyan-400) | Glow of elements linked to the selected field |
+| `--exec-progress` | `#4f46e5` (indigo-600) | `#818cf8` (indigo-400) | In-progress workflow and element state |
+| `--exec-waiting` | `#d97706` (amber-600) | `#fbbf24` (amber-400) | Waiting or paused execution state |
+| `--exec-completed` | `#059669` (emerald-600) | `#34d399` (emerald-400) | Completed execution state |
+| `--exec-failed` | `#e11d48` (rose-600) | `#fb7185` (rose-400) | Failed execution state |
+| `--exec-terminated` | `#52525b` (zinc-600) | `#a1a1aa` (zinc-400) | Terminated workflow state |
+| `--exec-path` | `#4f46e5` (indigo-600) | `#818cf8` (indigo-400) | Taken sequence-flow stroke in execution mode |
+| `--exec-iteration` | `#0f766e` (teal-700) | `#2dd4bf` (teal-400) | Iteration count badge |
+| `--exec-retry` | `#c2410c` (orange-700) | `#fb923c` (orange-400) | Retry count badge |
 
 ---
 
@@ -68,6 +77,7 @@ All colors are defined as semantic CSS variables in `src/editor/styles.css` unde
 | **Hover** | Border shifts to `--border-hover`, slightly elevated `shadow-md`, connection handles fade in (`opacity: 1`). |
 | **Selected** | `border-[var(--accent)]` + `ring-2 ring-[var(--accent)]/25`, handles visible. |
 | **Error** | `border-[var(--danger)]` + subtle rose ring + compact inline error icon (e.g. invalid/duplicate ID or validation error). Clicking the icon opens a popover listing the element's errors. |
+| **Linked** | `2px` `--dependency` outline outside the border with a soft glow, shown while a linked input or output is selected. |
 
 ---
 
@@ -87,3 +97,16 @@ All colors are defined as semantic CSS variables in `src/editor/styles.css` unde
 - **Right Properties Sheet**: Slides in smoothly (`framer-motion`) when an element is selected (or shows Process settings via header/deselect), with grouped sections, clean form controls, and inline validation messages.
 - **Bottom-Left Floating Controls**: Rounded pill bar containing Zoom Out, Zoom In, Fit View, Snap-to-Grid, Undo, and Redo. Bottom-Right MiniMap styled with matching `--surface` and `--border` tokens.
 - **Micro-Animations**: `framer-motion` spring entrance for nodes (`scale: 0.96 -> 1`, `opacity: 0 -> 1`) and slide transition for the right properties sheet and command palette.
+
+---
+
+## 7. Execution Mode
+
+Execution mode keeps the same node cards, pills, gateway shapes, names, flow labels, conditions, and default-flow pills as editor mode. Overlay marks sit on top of that picture.
+
+- **Workflow badge**: Canvas overlay, not a toolbar. One rounded pill with a state icon and the host label, or the default label of the state. No badge until the host sets a state. `inProgress` may spin; `prefers-reduced-motion` turns the spin off.
+- **Element state**: Small icon on the element with an accessible name: In progress, Waiting, Completed, Failed. Unmarked elements stay unchanged. Do not rely on color alone.
+- **Iteration badge**: Loop count in `--exec-iteration`, shown from 2.
+- **Retry badge**: Retry count in `--exec-retry`, shown from 1. Visually distinct from iteration.
+- **Path stroke**: Taken sequence flows use `--exec-path`, distinct from default zinc, hover, and selection. Untaken flows stay as they are. Elements get no extra path style.
+- **Execution chrome**: Pan, zoom, fit view, and minimap stay. Palette, toolbar, properties panel, command palette, snap-to-grid, undo, redo, validation marks, host state badges, field lists, link glow, action menus, connection handles, the `+` button, and default-flow controls are hidden.

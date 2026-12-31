@@ -5,8 +5,10 @@ import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { BpmnNodeType } from '@/model';
-import { defaultIconForNodeType, type CustomIcon, type CustomIconLibrary } from '@/palette';
+import { hasGatewayMode, type BpmnNodeType } from '@/model';
+import { defaultIconForNodeType, type CustomIcon, type CustomIconLibrary, type ElementAction } from '@/palette';
+import { ActionDraftsEditor } from './ActionDraftsEditor';
+import { checkActionDrafts, draftsToActions, type ActionDraft } from './elementActions';
 import { ELEMENT_TYPE_OPTIONS } from './elementTypes';
 import { IconPicker } from './icons/IconPicker';
 
@@ -17,6 +19,8 @@ export interface AddElementPayload {
   icon: string;
   /** Host identifier. Omitted when the field is left empty. */
   hostRef?: string;
+  /** Custom actions for the element's menu. Omitted when there are none. */
+  actions?: ElementAction[];
 }
 
 interface AddElementModalProps {
@@ -53,6 +57,9 @@ export function AddElementModal({
   const [nameError, setNameError] = useState<string | null>(null);
   const [hostRef, setHostRef] = useState('');
   const [hostRefError, setHostRefError] = useState<string | null>(null);
+  const [actions, setActions] = useState<ActionDraft[]>([]);
+  // Action errors appear on the first submit and then follow the edits.
+  const [showActionErrors, setShowActionErrors] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -64,6 +71,8 @@ export function AddElementModal({
       setNameError(null);
       setHostRef('');
       setHostRefError(null);
+      setActions([]);
+      setShowActionErrors(false);
     }
   }, [open, defaultType]);
 
@@ -85,13 +94,21 @@ export function AddElementModal({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
-    if (!trimmed) {
-      setNameError('Enter a name for this element.');
-      return;
-    }
     const trimmedHostRef = hostRef.trim();
+    const nextNameError = trimmed ? null : 'Enter a name for this element.';
+    let nextHostRefError: string | null = null;
     if (trimmedHostRef && existingHostRefs.has(trimmedHostRef)) {
-      setHostRefError(`"${trimmedHostRef}" is already used by another palette element.`);
+      nextHostRefError = `"${trimmedHostRef}" is already used by another palette element.`;
+    } else if (!trimmedHostRef && actions.length > 0) {
+      nextHostRefError = 'Enter a host identifier to give this element actions.';
+    }
+    if (nextNameError || nextHostRefError || checkActionDrafts(actions).size > 0) {
+      setNameError(nextNameError);
+      setHostRefError(nextHostRefError);
+      setShowActionErrors(true);
+      // The error may be outside the visible part of the form.
+      const form = e.currentTarget;
+      requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
       return;
     }
     onConfirm({
@@ -99,6 +116,7 @@ export function AddElementModal({
       type: selectedType,
       icon,
       ...(trimmedHostRef ? { hostRef: trimmedHostRef } : {}),
+      ...(actions.length > 0 ? { actions: draftsToActions(actions) } : {}),
     });
     onClose();
   };
@@ -178,7 +196,7 @@ export function AddElementModal({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="element-host-ref">Host identifier (optional)</Label>
+                <Label htmlFor="element-host-ref">Host identifier{actions.length > 0 ? '' : ' (optional)'}</Label>
                 <Input
                   id="element-host-ref"
                   value={hostRef}
@@ -211,6 +229,18 @@ export function AddElementModal({
                   onAddCustomIcon={onAddCustomIcon}
                 />
               </div>
+
+              <ActionDraftsEditor
+                drafts={actions}
+                errors={showActionErrors ? checkActionDrafts(actions) : new Map()}
+                onChange={(next) => {
+                  setActions(next);
+                  if (next.length === 0 && !hostRef.trim()) setHostRefError(null);
+                }}
+                hasModeSwitch={hasGatewayMode(selectedType)}
+                library={library}
+                onAddCustomIcon={onAddCustomIcon}
+              />
 
               <div className="flex items-center justify-end gap-2 pt-1">
                 <Button type="button" variant="ghost" size="sm" onClick={onClose}>

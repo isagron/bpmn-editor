@@ -1,6 +1,7 @@
 import { getNodeDescriptor, type BpmnDiagram, type BpmnEdge, type BpmnNode, type Point } from '../model';
 import { getConverterForModdleElement, type ModdleElement } from './converters';
-import { findEditorPrefix, readHostRef } from './extensions';
+import { findEditorPrefixes, readHostRef, resolveExtensionNamespace, type ExtensionNamespace } from './extensions';
+import { layoutImportedDiagram } from './importLayout';
 import { bpmnModdle } from './moddle';
 
 interface FlowEntry {
@@ -21,7 +22,8 @@ function collectFlowElements(elements: ModdleElement[], parentId: string | undef
   return entries;
 }
 
-export async function importBpmnXml(xml: string): Promise<BpmnDiagram> {
+export async function importBpmnXml(xml: string, extensionNamespace?: ExtensionNamespace): Promise<BpmnDiagram> {
+  const namespace = resolveExtensionNamespace(extensionNamespace);
   const { rootElement: definitions } = await bpmnModdle.fromXML(xml);
 
   const rootElements: ModdleElement[] = definitions.rootElements ?? [];
@@ -51,7 +53,7 @@ export async function importBpmnXml(xml: string): Promise<BpmnDiagram> {
 
   // Flatten the process and every sub-process into one list, remembering each element's container.
   const entries = collectFlowElements(process.flowElements ?? [], undefined);
-  const editorPrefix = findEditorPrefix(definitions);
+  const editorPrefixes = findEditorPrefixes(definitions, namespace.uri);
   const nodes: BpmnNode[] = [];
   const defaultFlowIds = new Set<string>();
 
@@ -60,7 +62,7 @@ export async function importBpmnXml(xml: string): Promise<BpmnDiagram> {
   for (const { element, parentId } of entries) {
     if (element.$type === 'bpmn:SequenceFlow') continue;
 
-    const converter = getConverterForModdleElement(element);
+    const converter = getConverterForModdleElement(element, editorPrefixes);
     if (!converter) continue;
 
     if (element.default?.id) {
@@ -95,7 +97,7 @@ export async function importBpmnXml(xml: string): Promise<BpmnDiagram> {
     if (parentId) {
       node.parentId = parentId;
     }
-    const hostRef = readHostRef(element, editorPrefix);
+    const hostRef = readHostRef(element, editorPrefixes);
     if (hostRef) {
       node.hostRef = hostRef;
     }
@@ -151,7 +153,7 @@ export async function importBpmnXml(xml: string): Promise<BpmnDiagram> {
     edges.push(edge);
   }
 
-  return {
+  return layoutImportedDiagram({
     process: {
       id: process.id ?? 'Process_1',
       name: process.name ?? '',
@@ -160,5 +162,5 @@ export async function importBpmnXml(xml: string): Promise<BpmnDiagram> {
     },
     nodes,
     edges,
-  };
+  });
 }

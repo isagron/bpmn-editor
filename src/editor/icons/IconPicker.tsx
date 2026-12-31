@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Upload } from 'lucide-react';
 import {
+  ACTION_ICON_NAMES,
   checkCustomIconFile,
   checkCustomIconSvg,
   createCustomIconId,
@@ -12,6 +13,7 @@ import {
   type CustomIconLibrary,
 } from '@/palette';
 import { cn } from '@/lib/utils';
+import { ActionIcon } from './ActionIcon';
 import { getLucideIcon } from './iconLibrary';
 import { MaskIcon } from './MaskIcon';
 
@@ -23,6 +25,8 @@ interface IconPickerProps {
   onAddCustomIcon: (icon: CustomIcon) => void;
   /** CSS color used for custom icons and the selection preview. */
   color?: string;
+  /** Lists the icons for host actions before the palette icons. */
+  withActionIcons?: boolean;
 }
 
 function IconButton({
@@ -59,7 +63,7 @@ function IconButton({
  * Picks a Lucide icon or a custom SVG. The Upload control adds an SVG to the shared library
  * after the same checks as the palette (SVG only, 20 KB maximum, no scripts).
  */
-export function IconPicker({ value, onChange, library, onAddCustomIcon, color = 'var(--text-secondary)' }: IconPickerProps) {
+export function IconPicker({ value, onChange, library, onAddCustomIcon, color = 'var(--text-secondary)', withActionIcons = false }: IconPickerProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const customIcons = Object.values(library);
@@ -90,7 +94,14 @@ export function IconPicker({ value, onChange, library, onAddCustomIcon, color = 
   return (
     <div className="space-y-2">
       <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+        {withActionIcons &&
+          ACTION_ICON_NAMES.map((name) => (
+            <IconButton key={name} title={name} selected={value === name} onClick={() => onChange(name)}>
+              <ActionIcon icon={name} library={library} className="h-4 w-4" />
+            </IconButton>
+          ))}
         {PALETTE_ICON_NAMES.map((name) => {
+          if (withActionIcons && (ACTION_ICON_NAMES as readonly string[]).includes(name)) return null;
           const Icon = getLucideIcon(name);
           if (!Icon) return null;
           return (

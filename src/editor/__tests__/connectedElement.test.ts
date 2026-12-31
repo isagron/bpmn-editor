@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { BpmnNodeType } from '@/model';
+import { DEFAULT_VALIDATION_CONFIG, type BpmnNodeType } from '@/model';
 import { flattenPaletteElements, type ResolvedPaletteElement, type ResolvedPaletteFolder, type ResolvedPaletteNode } from '@/palette';
-import { connectableTree, filterPaletteNodes, placeConnectedElement } from '../connectedElement';
+import { connectableTree, filterPaletteNodes, offeredAfter, placeConnectedElement } from '../connectedElement';
 
 const el = (id: string, nodeType: BpmnNodeType): ResolvedPaletteElement => ({
   kind: 'element', id, label: id, bpmnType: '', nodeType, icon: 'Cog', color: 'red',
@@ -27,6 +27,14 @@ describe('connectableTree', () => {
 
   it('drops sub-processes inside a sub-process', () => {
     expect(ids(connectableTree(tree, true))).toEqual(['end']);
+  });
+
+  it('offers only catch events after an event-based gateway', () => {
+    const mixed = [folder('events', el('timer', 'timerEvent'), el('end', 'endEvent')), folder('tasks', el('task', 'userTask'))];
+    const result = connectableTree(mixed, false, offeredAfter('eventBasedGateway', DEFAULT_VALIDATION_CONFIG));
+    expect(result.map((f) => f.id)).toEqual(['events']);
+    expect(ids(result)).toEqual(['timer']);
+    expect(offeredAfter('exclusiveGateway', DEFAULT_VALIDATION_CONFIG)).toBeNull();
   });
 
   it('searches across folders', () => {

@@ -11,6 +11,8 @@ interface CanvasControlsProps {
   onToggleSnapToGrid: () => void;
   onUndo: () => void;
   onRedo: () => void;
+  /** Execution mode keeps zoom and fit, and hides snap, undo and redo. */
+  execution?: boolean;
 }
 
 export function CanvasControls({
@@ -23,6 +25,7 @@ export function CanvasControls({
   onToggleSnapToGrid,
   onUndo,
   onRedo,
+  execution = false,
 }: CanvasControlsProps) {
   const btn =
     'flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-40';
@@ -39,40 +42,44 @@ export function CanvasControls({
         <Maximize2 className="h-3.5 w-3.5" />
       </button>
 
-      <div className="mx-0.5 h-4 w-px bg-[var(--border)]" />
+      {!execution && (
+        <>
+          <div className="mx-0.5 h-4 w-px bg-[var(--border)]" />
 
-      <button
-        type="button"
-        onClick={onToggleSnapToGrid}
-        title={snapToGrid ? 'Snap to grid: ON' : 'Snap to grid: OFF'}
-        className={cn(
-          btn,
-          snapToGrid && 'bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent-soft)]',
-        )}
-      >
-        <Grid2x2 className="h-3.5 w-3.5" />
-      </button>
+          <button
+            type="button"
+            onClick={onToggleSnapToGrid}
+            title={snapToGrid ? 'Snap to grid: ON' : 'Snap to grid: OFF'}
+            className={cn(
+              btn,
+              snapToGrid && 'bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent-soft)]',
+            )}
+          >
+            <Grid2x2 className="h-3.5 w-3.5" />
+          </button>
 
-      <div className="mx-0.5 h-4 w-px bg-[var(--border)]" />
+          <div className="mx-0.5 h-4 w-px bg-[var(--border)]" />
 
-      <button
-        type="button"
-        onClick={onUndo}
-        disabled={!canUndo}
-        title="Undo (Cmd/Ctrl+Z)"
-        className={btn}
-      >
-        <Undo2 className="h-3.5 w-3.5" />
-      </button>
-      <button
-        type="button"
-        onClick={onRedo}
-        disabled={!canRedo}
-        title="Redo (Cmd/Ctrl+Shift+Z)"
-        className={btn}
-      >
-        <Redo2 className="h-3.5 w-3.5" />
-      </button>
+          <button
+            type="button"
+            onClick={onUndo}
+            disabled={!canUndo}
+            title="Undo (Cmd/Ctrl+Z)"
+            className={btn}
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onRedo}
+            disabled={!canRedo}
+            title="Redo (Cmd/Ctrl+Shift+Z)"
+            className={btn}
+          >
+            <Redo2 className="h-3.5 w-3.5" />
+          </button>
+        </>
+      )}
     </div>
   );
 }

@@ -4,12 +4,12 @@ A modern, browser-only workflow builder built with **React Flow**, **bpmn-moddle
 
 ## Features (Phase 1 MVP)
 
-- **Elements**: Start Event, End Event, Service Task, User Task, Exclusive Gateway, Parallel Gateway, Multi Router (inclusive gateway), Timer, Schedule and Message events, Nested Workflow (call activity), Inline Sub-Process (frame), and Sequence Flows.
+- **Elements**: Start Event, End Event, Service Task, User Task, Exclusive Gateway, Parallel Gateway, Multi Router (inclusive gateway), Event-Based Gateway, Timer, Schedule and Message events, Nested Workflow (call activity), Inline Sub-Process (frame), and Sequence Flows.
 - **Palette**: Configured by a JSON document (folders and elements, color inheritance, custom SVG icons up to 20 KB). Import and export it from the palette panel, and add elements or categories there.
 - **Validation**: The editor validates after every change, marks invalid elements and lists all issues under Validate. Clicking the mark on an element lists that element's issues. The host can configure rules per element type and for the whole workflow (see "Validation" below and `fsd/epic-validations.md`).
 - **Canvas**: Drag-and-drop palette with search, `Cmd+K` command palette, add a connected element from the `+` button on any element, set a gateway's default flow directly on the canvas, move, connect, delete, snap-to-grid, minimap, zoom/fit, and undo/redo (`Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z`).
 - **Connection rules**: Smooth-step edges; prevents incoming flows to Start Events, outgoing flows from End Events, self-loops, and flows that cross an inline sub-process boundary.
-- **Add connected elements**: Hover over or select an element to see its `+` button. Click it, open a category or search, and pick a palette element to add it on that side with a connection. The element keeps the palette entry's name, color, `hostRef` and gateway mode, and stays inside the same sub-process, which grows when needed. Both are one undo step and one change notification. Drag from the same button to connect to an existing element.
+- **Add connected elements**: Hover over or select an element to see its `+` button. Click it, open a category or search, and pick a palette element to add it on that side with a connection. The element keeps the palette entry's name, color, `hostRef` and gateway mode, and stays inside the same sub-process, which grows when needed. Both are one undo step and one change notification. On an Event-Based Gateway the menu offers only the types its outgoing rule allows, by default Timer, Schedule and Message. Drag from the same button to connect to an existing element.
 - **Properties panel**:
   - Process: `id`, `name`, `isExecutable`.
   - All elements: `id` (with inline validation), `name`.
@@ -17,7 +17,7 @@ A modern, browser-only workflow builder built with **React Flow**, **bpmn-moddle
   - Nested Workflow: required `called process ID`.
   - Parallel Gateway and Multi Router: fork or join mode, also switchable from the menu above the element.
   - Sequence Flow: `conditionExpression` and `default` flow toggle on Exclusive Gateways and Multi Routers.
-- **Import / Export**: Imports and exports standard BPMN 2.0 XML including BPMNDI shapes and waypoints, with lossless round-tripping.
+- **Import / Export**: Imports and exports standard BPMN 2.0 XML including BPMNDI shapes and waypoints. Classic BPMN shapes that are smaller than the editor cards grow to the drawn size, and overlapping elements move apart. Diagrams already laid out for this editor round-trip without moving.
 - **Themes**: Light and dark mode driven by CSS variable design tokens (see `DESIGN.md`).
 
 ## Getting Started
@@ -147,12 +147,19 @@ The editor fills its parent element, so give the parent a height. Dialogs, toast
 | `keyboardShortcuts` | `true` | `false` registers no keyboard shortcuts, so the host can bind its own keys. |
 | `ui` | every control visible | Which palette and toolbar controls the user can see. Hidden controls stay available to the host through the handle. |
 | `actions` | none | Host actions in the palette menu, the category menus and the toolbar. See below. |
+| `elementStates` | none | Custom states that can be shown as badges on elements. See "Element states". |
+| `mode` | `'editor'` | `'editor'`: the current builder canvas. `'execution'`: view-only progress canvas. See "Execution mode". |
+| `extensionNamespace` | `bpe`, `https://bpmn-editor.dev/schema/1.0` | XML namespace of the `hostRef` and `taskType` attributes. See "Extension namespace". |
+| `validationConfig` | editor defaults | Validation rules, as an object or a JSON string. See "Validation". |
+| `onValidationConfigError` | logs the errors | Called when the `validationConfig` prop is rejected. |
 
 When shortcuts are on, `Cmd/Ctrl+K`, `Cmd/Ctrl+Z` and `Cmd/Ctrl+Shift+Z` (or `Ctrl+Y`) only act while focus is inside the editor. In text fields, `Cmd/Ctrl+Z` stays with the browser's own text undo.
 
 `Delete` and `Backspace` remove the selection, and the keys of open dialogs apply, only while the user is working in the editor. Keys pressed in the host page are ignored.
 
 `ui.palette` can hide `addElement`, `importPalette`, `exportPalette` and `addCategory`. `ui.toolbar` can hide `addNode`, `importDiagram`, `exportDiagram`, `validate`, `eventLog` and `theme`. `ui.toolbar.visible: false` hides the whole menu bar, including the workflow name, and counts as hiding each of its controls. Hiding `addNode` also removes the add commands from the command palette. The `+` button on elements keeps offering the palette's elements. Hiding `addElement` also removes "New Action in palette...". Hiding `theme` also removes the theme command. `Cmd/Ctrl+K` still opens the command palette. The host can still call `newDiagram`, `importDiagram`, `exportDiagram`, `updateProcess` and `loadPalette`.
+
+A later change to a prop updates the running editor. `paletteConfig`, `actions`, `mode` and `validationConfig` are described in their sections. `formMode`, `keyboardShortcuts`, `ui`, `elementStates` and `extensionNamespace` work the same way: pass a new value and the canvas follows. Removing `paletteConfig` returns to the editor's saved palette. Removing `validationConfig` restores the default rules.
 
 ### Add host actions
 
@@ -167,7 +174,7 @@ When shortcuts are on, `Cmd/Ctrl+K`, `Cmd/Ctrl+Z` and `Cmd/Ctrl+Shift+Z` (or `Ct
 />
 
 editor.subscribe('action.triggered', ({ detail }) => {
-  // detail: { actionId, label, menu, categoryId?, categoryLabel? }
+  // detail: { actionId, label, menu, categoryId?, categoryLabel?, elementId?, hostRef? }
 });
 ```
 
@@ -177,7 +184,155 @@ editor.subscribe('action.triggered', ({ detail }) => {
 - `category`: a "..." menu on every category and nested folder. The event includes `categoryId` and `categoryLabel`.
 - `toolbar`: buttons in the menu bar. Buttons that do not fit move into a "..." menu. They are hidden together with the bar by `ui.toolbar.visible: false`.
 
-Clicking an action only publishes `action.triggered`, with cause `edit`. Pending property edits are committed first. Pass a new `actions` object to change the menus.
+Clicking an action only publishes `action.triggered`, with cause `edit`. Pending property edits are committed first. Pass a new `actions` object to change the menus. For actions on single elements, see "Element actions".
+
+### Element actions
+
+Every element type can have custom actions in the menu that floats above it on hover or selection. Each action is an icon button, and its label is the tooltip and accessible name. The menu shows the mode switch of parallel and inclusive gateways first, then the custom actions, then Delete. These built-in actions are always there.
+
+Declare actions on a palette entry to give them to every element placed from it:
+
+```json
+{
+  "id": "email",
+  "label": "Send email",
+  "bpmnType": "bpmn:ServiceTask",
+  "icon": "Mail",
+  "hostRef": "notify.email.v1",
+  "actions": [
+    { "id": "send-test", "label": "Send test email", "icon": "Send" }
+  ]
+}
+```
+
+| Field | Required | Purpose |
+| --- | --- | --- |
+| `label` | Yes | Tooltip and accessible name of the icon. |
+| `icon` | Yes | Any icon a host action accepts: a palette icon name, one of `ACTION_ICON_NAMES`, `custom:<iconId>`, or SVG markup of up to 20 KB. |
+| `id` | No | Identifier reported in the event, unique within the element. Defaults to the label. |
+
+- The palette entry needs a `hostRef`. Placed and imported elements find their actions through it, so loading another palette updates the actions of elements already on the canvas.
+- Actions appear in the order of the list.
+- An invalid action rejects the whole palette, with the path of the problem such as `categories[0].children[1].actions[0].icon`. A `custom:` icon must exist in the icon library or in the document's `customIcons`. Exporting the palette embeds the custom icons its actions use.
+- The Actions section of the Add element dialog creates the same configuration.
+
+To set the actions of one element, of any type and with or without a `hostRef`:
+
+```ts
+editor.setElementActions('Task_1', [{ id: 'retry', label: 'Retry', icon: 'RefreshCw' }]);
+editor.setElementActions('Task_1', []);   // only the built-in actions
+editor.setElementActions('Task_1', null); // back to the palette actions
+```
+
+`setElementActions` replaces all custom actions of the element and returns `invalid_actions` for an invalid list. It follows the same lifecycle as `setElementFields`: no undo step, nothing in the BPMN file, kept through id changes and undo of a deletion, and cleared by `newDiagram` and `importDiagram`.
+
+Clicking an action commits pending edits and publishes `action.triggered`. The selection stays as it is.
+
+```ts
+editor.subscribe('action.triggered', ({ detail }) => {
+  // { actionId: 'send-test', label: 'Send test email', menu: 'element', elementId: 'Task_1', hostRef: 'notify.email.v1' }
+  if (detail.menu === 'element' && detail.actionId === 'send-test') {
+    sendTestEmail(editor.getElement(detail.elementId));
+  }
+});
+```
+
+`hostRef` is `null` for an element without one. If a pending edit changed the element's id, `elementId` is the new id.
+
+### Element states
+
+The host can mark elements with its own states, such as "deprecated". Declare the supported states in the `elementStates` prop, then show or hide them per element:
+
+```tsx
+<BpmnEditor
+  ref={editorRef}
+  elementStates={[
+    { id: 'deprecated', label: 'Deprecated', icon: 'Archive', color: 'danger' },
+    { id: 'beta', label: 'Beta', icon: 'Star', color: '#f59e0b' },
+  ]}
+/>
+
+editor.addElementState('Task_1', 'deprecated');
+editor.removeElementState('Task_1', 'deprecated');
+```
+
+| Field | Purpose |
+| --- | --- |
+| `id` | Identifier used in the commands, unique in the list. |
+| `label` | Tooltip and accessible name of the badge. |
+| `icon` | Any icon a host action accepts: a palette icon name, one of `ACTION_ICON_NAMES`, `custom:<iconId>`, or SVG markup of up to 20 KB. |
+| `color` | Optional color of the icon and the badge border. Takes the same values as a palette `color`: a design token such as `danger`, which follows light and dark mode, or a hex value. Defaults to a neutral color. |
+
+- `id`, `label` and `icon` are required. Invalid entries and repeated ids are skipped with a console warning. An invalid `color` is left out and the state keeps the default color.
+- Each state is a badge on the top-left corner of the element. An element of any type can show several states, side by side in the order they were declared.
+- Badges are display-only. Clicking one acts on the element and publishes no event of its own. They are included in `exportSvg`.
+- Adding a state that is already shown, or removing one that is not, succeeds and changes nothing. An undeclared state returns `unknown_state`.
+- States follow the same lifecycle as `setElementActions`: no undo step, no event, nothing in the BPMN file, kept through id changes and undo of a deletion, and cleared by `newDiagram` and `importDiagram`. Set them again when `diagram.replaced` arrives.
+
+### Execution mode
+
+The canvas has two modes. Editor mode is the default and keeps today's builder. Execution mode is view-only and draws a host-supplied overlay. The editor does not run BPMN. Testing is a host screen, for example a dialog that embeds a second `BpmnEditor` in execution mode with the same diagram.
+
+```tsx
+<BpmnEditor ref={builderRef} />
+
+<BpmnEditor
+  ref={runnerRef}
+  mode="execution"
+  formMode="host"
+  keyboardShortcuts={false}
+/>
+
+runnerRef.current?.importDiagram(xml).then(() => {
+  runnerRef.current?.setExecutionOverlay({
+    workflow: { state: 'paused', label: 'Waiting for user' },
+    elements: {
+      StartEvent_1: { state: 'completed' },
+      Task_1: { state: 'waiting', iteration: 2, retry: 1 },
+    },
+    path: ['Flow_1'],
+  });
+});
+```
+
+| Command | Purpose |
+| --- | --- |
+| `setMode('editor' \| 'execution')` | Switch the running instance. Overlay data stays stored. |
+| `getMode()` | Current mode. |
+| `setWorkflowExecution(value \| null)` | Workflow state and optional host label. `null` hides the indicator. |
+| `setElementExecution(id, value \| null)` | Replace one element's overlay. `null` clears it. |
+| `setConnectionOnPath(id, onPath)` | Mark or clear a taken sequence flow. |
+| `setExecutionOverlay(overlay \| null)` | Replace the whole overlay. `null` clears it. |
+| `getExecutionOverlay()` | Overlay last set, including in editor mode. |
+
+```ts
+interface WorkflowExecution {
+  state: 'inProgress' | 'paused' | 'completed' | 'failed' | 'terminated';
+  label?: string; // omitted values use the default label of `state`
+}
+
+interface ElementExecution {
+  state?: 'inProgress' | 'waiting' | 'completed' | 'failed' | null;
+  iteration?: number | null;
+  retry?: number | null;
+}
+
+interface ExecutionOverlay {
+  workflow: WorkflowExecution | null;
+  elements: Record<string, ElementExecution>;
+  path: string[];
+}
+```
+
+- Overlay writes are not undo steps, publish no canvas events, and are not saved in the BPMN file. They stay stored in both modes and are drawn only in execution mode.
+- Unknown element or connection ids return `not_found`. Unknown states, empty labels, and non-integer or negative counts return `invalid_execution`.
+- Overlay data follows `element.idChanged`, `connection.idChanged`, deletion, and undo restore. `newDiagram` and `importDiagram` clear it, so the host sets it again after load.
+- Iteration shows from `2`. Retry shows from `1`. Missing, `0`, and iteration `1` show nothing. An element with no overlay stays visually unchanged.
+- In execution mode the user can pan, zoom, fit the view, use the minimap, and select. Selection still publishes `selection.changed`. Dragging, connecting, dropping, resizing, deleting, the `+` button, default-flow controls, inline rename, the command palette, undo, and redo do nothing.
+- Hidden chrome and decorations: palette, toolbar, properties panel, command palette, snap-to-grid, validation marks, host state badges, field lists, link glow, action menus, and connection handles. Element names, gateway marks, flow names, conditions, and default-flow pills stay visible.
+- Diagram-changing handle commands return `read_only`: `updateElement`, `updateConnection`, `updateProcess`, `undo`, `redo`, `recordChange`, and `transaction`. `select`, `scrollToElement`, reads, `newDiagram`, `importDiagram`, export, and overlay commands still work.
+
+A later `mode` prop change, or `setMode`, updates the running instance. Switching back to editor mode restores editing.
 
 ### Initialize the palette
 
@@ -227,18 +382,25 @@ const palette: PaletteConfig = {
 | `categories` | Root folders. Each folder has `id`, `label`, optional `icon` and `color`, and `children` (folders or elements). |
 | `id` | Palette identifier of the entry. Unique in the document. |
 | `bpmnType` | The BPMN element, for example `bpmn:ServiceTask`. Add `eventDefinition` (`timer`, `schedule`, `message`) for kinds that share `bpmn:IntermediateCatchEvent`. |
+| `taskDefinition` | Optional `external` on `bpmn:ServiceTask`, for an external task. |
 | `hostRef` | Optional. The host's identifier for what this element represents. Copied onto every element placed from this entry. |
 | `gatewayMode` | Optional `fork` or `join` for `bpmn:ParallelGateway` and `bpmn:InclusiveGateway`. Defaults to `fork`. |
+| `inputs`, `outputs` | Optional fields shown on the canvas. See "Input and output fields". |
+| `actions` | Optional custom actions in the element's menu. Requires `hostRef`. See "Element actions". |
 | `icon` | A Lucide name (for example `"Play"`) or `custom:<iconId>`. |
 | `color`, `defaultName` | Optional. Folder `color` applies to descendants unless an element sets its own. |
 | `customIcons` | Optional SVGs embedded in an exported palette, so the file stays portable. |
+
+BPMN 2.0 has no external task. The editor's `externalTask` type is declared with `bpmnType: 'bpmn:ServiceTask'` and `taskDefinition: 'external'`, and saved as a `bpmn:serviceTask` with `bpe:taskType="external"`. Its snapshots have `type: 'externalTask'` and `bpmnType: 'bpmn:ServiceTask'`.
+
+An event-based gateway (`eventBasedGateway`) is declared with `bpmnType: 'bpmn:EventBasedGateway'` and saved as a `bpmn:eventBasedGateway`. It has no properties, no fork or join mode and no default flow. The editor treats it as the standard exclusive form, so the `instantiate` and `eventGatewayType` attributes of an imported gateway are not kept.
 
 Rules for `hostRef`:
 
 - It must be a non-empty string and unique across the palette. A palette that breaks this is rejected, and the editor keeps the last valid palette and shows the errors.
 - Elements without a `hostRef` are plain BPMN elements (start, end, gateways). Their `hostRef` in events is `null`.
 - The type of an element with a `hostRef` is locked: the panel hides the type selector, and `updateElement(id, { type })` fails with `type_locked`.
-- `hostRef` is saved in the BPMN XML as `bpe:hostRef` (namespace `https://bpmn-editor.dev/schema/1.0`), so a round trip keeps it. Other BPMN tools ignore the attribute.
+- `hostRef` is saved in the BPMN XML as `bpe:hostRef` (namespace `https://bpmn-editor.dev/schema/1.0`), so a round trip keeps it. Other BPMN tools ignore the attribute. The host can choose another namespace (see "Extension namespace").
 - On import, a `hostRef` that is not in the current palette is kept and reported by validation (V11). An element whose BPMN type differs from its palette entry is reported as V12.
 
 Other palette rules: when `paletteConfig` is set, that document is the palette and the editor does not write it to `localStorage`. When the prop is omitted, the editor uses its own saved palette (or the built-in default). Users can still import and export palette JSON from the palette panel. Schema and helpers live in `src/palette/` (`PaletteConfig`, `validatePaletteConfig`, `parsePaletteJson`, `createDefaultPalette`).
@@ -259,6 +421,25 @@ if (result && !result.ok) {
 - On failure it keeps the current palette, shows the errors in the palette panel, and returns them as `{ ok: false, errors: [{ path, message }] }`.
 - When `paletteConfig` is set, a later change to the prop replaces what `loadPalette` loaded. Use one or the other.
 - Loading a palette does not change the diagram. Elements placed earlier keep their `hostRef`; validation reports any that the new palette does not know (V11).
+
+### Extension namespace
+
+The editor saves `hostRef` and `taskType` as attributes in an extension namespace. By default that is `bpe` with `https://bpmn-editor.dev/schema/1.0`. To use your own:
+
+```tsx
+<BpmnEditor extensionNamespace={{ uri: 'https://example.com/bpmn', prefix: 'acme' }} />
+```
+
+```xml
+<bpmn:definitions xmlns:acme="https://example.com/bpmn" ...>
+  <bpmn:serviceTask id="Task_1" acme:taskType="external" acme:hostRef="users.details.v1" />
+```
+
+- `uri` is required and must be an absolute URI, such as `https://example.com/bpmn` or `urn:example:bpmn`. Keep it stable: files exported under an earlier custom URI lose these attributes on import.
+- `prefix` is optional and defaults to `bpe`. It only affects how exported files look, because import finds the attributes by URI.
+- Import also reads the default namespace, so files exported before you set your own keep their attributes. The next export writes them in your namespace. When an element has a value in both, yours wins.
+- The setting applies to `importDiagram`, `exportDiagram` and the toolbar's Import and Export buttons. It is separate from the process `targetNamespace`.
+- BPMN and XML namespaces and prefixes (`bpmn`, `bpmn2`, `bpmndi`, `dc`, `di`, `xsi`, `xsd`, `xs`, `tns` and anything starting with `xml`) are reserved. With an invalid value, import and export fail with the reason, so no file is written or read with the wrong namespace.
 
 ### Element identity and host data
 
@@ -322,9 +503,10 @@ Every event has `id`, `type`, `timestamp`, `cause`, `transactionId` and a typed 
 | `history.undo` | An undo step contains host changes | `entries` (state to restore) |
 | `history.redo` | A redo step contains host changes | `entries` (state to restore) |
 | `history.changed` | Undo or redo becomes available or unavailable | `canUndo`, `canRedo` |
-| `action.triggered` | The user clicks a host action | `actionId`, `label`, `menu`, `categoryId?`, `categoryLabel?` |
+| `action.triggered` | The user clicks a host action | `actionId`, `label`, `menu` (`palette`, `category`, `toolbar` or `element`), `categoryId?`, `categoryLabel?`, and for `element` `elementId`, `hostRef` |
+| `element.fieldClicked` | The user clicks an input or output field | `elementId`, `hostRef`, `direction` (`input` or `output`), `name` |
 
-An element snapshot (`element`, and each of `diagram.replaced`'s `elements`) holds `id`, `type`, `bpmnType`, `hostRef`, `name`, `position`, `size`, `properties` and `parentId`. Each entry of `changes` is `{ key, oldValue, newValue }`, where `key` is `name`, `type`, a property name (`duration`, `dateTime`, `messageName`, `calledElement`, `gatewayMode`), a flow field (`conditionExpression`, `isDefault`) or a process field. A removed property has `newValue: undefined`.
+An element snapshot (`element`, and each of `diagram.replaced`'s `elements`) holds `id`, `type`, `bpmnType`, `hostRef`, `name`, `position`, `size`, `properties` and `parentId`. Each entry of `changes` is `{ key, oldValue, newValue }`, where `key` is `name`, `type`, a property name (`duration`, `dateTime`, `messageName`, `calledElement`, `gatewayMode`), a flow field (`name`, `conditionExpression`, `isDefault`) or a process field. A removed property has `newValue: undefined`.
 
 `source` and `target` in `connection.added` and `connection.removed` describe the two connected elements, so the host does not need to call `getElement`. Each holds `element` (an element snapshot), `removed`, and `incoming` and `outgoing`, the ids of that element's connections after the whole transaction. When the same transaction removed the element, `removed` is true, `element` is its last state and both lists are empty. This is known before the matching `element.removed` arrives. An endpoint is `null` only if the diagram has no element with that id.
 
@@ -344,6 +526,7 @@ Properties panel edits are committed 500 ms after the user stops typing, or stra
 ### Form modes
 
 - **`schema`** (default): the editor's properties panel edits the id, name, and standard BPMN properties, and the editor publishes every change. Use this when the host only needs the flow and its standard properties.
+- **Flow labels**: users can also label a sequence flow directly on the canvas. Double-click the flow or its label to open an input at its midpoint. Enter or clicking elsewhere saves, Escape cancels, and clearing the input removes the label. Each change is one undo step and publishes `connection.propertiesChanged`. The host sets the same label with `updateConnection(id, { name })`, where an empty string removes it. A flow shows its label, or its condition when it has no label.
 - **`host`**: the panel is hidden. The host shows its own form for the selected element (listen to `selection.changed`), and writes standard BPMN fields back with `updateElement`, `updateConnection` and `updateProcess`. The host's own data stays in the host, and the host records it in the editor's undo history with `recordChange`.
 
 ### Commands
@@ -367,7 +550,20 @@ interface BpmnEditorHandle {
   select(ids: Partial<SelectionIds>): CommandResult; // not an undo step
   setElementErrors(id: string, errors: string[]): CommandResult; // not an undo step
   setWorkflowErrors(errors: string[]): CommandResult;            // not an undo step
+  setElementFields(id: string, fields: ElementFields | null): CommandResult; // not an undo step
+  setFieldErrors(id: string, errors: FieldErrors): CommandResult; // not an undo step
+  setFieldLinks(id: string, links: FieldLinks): CommandResult;   // not an undo step
+  setElementActions(id: string, actions: ElementAction[] | null): CommandResult; // not an undo step
+  addElementState(id: string, stateId: string): CommandResult;    // not an undo step
+  removeElementState(id: string, stateId: string): CommandResult; // not an undo step
   scrollToElement(id: string): CommandResult;        // centers the view, keeps the zoom
+  setMode(mode: CanvasMode): CommandResult;
+  getMode(): CanvasMode;
+  setWorkflowExecution(value: WorkflowExecution | null): CommandResult;
+  setElementExecution(id: string, value: ElementExecution | null): CommandResult;
+  setConnectionOnPath(id: string, onPath: boolean): CommandResult;
+  setExecutionOverlay(overlay: ExecutionOverlay | null): CommandResult;
+  getExecutionOverlay(): ExecutionOverlay;
 
   // Diagram lifecycle
   newDiagram(): void;
@@ -391,6 +587,10 @@ interface BpmnEditorHandle {
 }
 ```
 
+`getElement` and `getConnection` return `null` when the id is missing. A connection snapshot holds `id`, `name`, `source`, `target`, and optionally `conditionExpression` and `isDefault`. `getDiagram` returns the same `{ process, elements, connections }` shape as `diagram.replaced`. `getSelection` returns the selected element and flow ids.
+
+`select` replaces the selection. An omitted `elementIds` or `connectionIds` becomes an empty list, so `select({ elementIds: ['Task_1'] })` selects that element and clears selected flows. `select({})` clears the selection. A missing id returns `not_found`. `scrollToElement` centers the view on an element and keeps the current zoom.
+
 `newDiagram` and `importDiagram` do what the toolbar's New and Import buttons do: they replace the diagram, clear the undo timeline, and publish `diagram.replaced` with cause `new` or `import`. The editor opens with a sample diagram, so call one of them after mounting to start with your own. If the XML is invalid, `importDiagram` resolves with `invalid_xml` and keeps the current diagram. `exportDiagram` commits pending panel edits and resolves with the XML; it does not download a file. `exportSvg` does the same for an SVG image of the canvas: every element is included, the diagram is centered with padding, and the current pan and zoom are left unchanged.
 
 Patches:
@@ -407,11 +607,17 @@ A command returns `{ ok: true }` or `{ ok: false, error: { code, message } }`. A
 | `duplicate_id` | The new id is already used in the diagram |
 | `invalid_id` | The new id is not a valid XML id (start with a letter or `_`, then letters, digits, `_`, `.` or `-`) |
 | `type_locked` | The element has a `hostRef`, so its type cannot change |
-| `invalid_type` | Only a task can change type, and only to another task type |
+| `invalid_type` | Only a task can change type, and only to another task type. Also returned for fields on an unsupported type |
 | `invalid_property` | The property is not a standard property of the element's type, or `gatewayMode` has another value |
 | `not_cloneable` | `recordChange` data cannot be copied with `structuredClone` |
 | `invalid_xml` | `importDiagram` could not read a BPMN process from the XML |
-| `invalid_errors` | `setElementErrors` and `setWorkflowErrors` need an array of non-empty messages |
+| `invalid_errors` | `setElementErrors` and `setWorkflowErrors` need an array of non-empty messages, and `setFieldErrors` a map of them |
+| `invalid_fields` | `setElementFields` got a malformed object, an empty or repeated name, or an empty type |
+| `invalid_actions` | `setElementActions` got something other than an array or `null`, or an action with a missing label, a missing or unsupported icon, or an empty or repeated id |
+| `invalid_links` | `setFieldLinks` got a malformed object or link, or a link to the element's own output |
+| `unknown_state` | `addElementState` or `removeElementState` got a state that `elementStates` does not declare |
+| `invalid_execution` | An overlay command got an unknown state, an empty workflow label, or a count that is not a non-negative integer |
+| `read_only` | A diagram-changing command was called while the instance is in execution mode |
 
 A command that changes nothing publishes nothing and creates no undo step. Commands can be called from inside an event handler; their events are delivered after the current batch.
 
@@ -433,6 +639,71 @@ editor.setWorkflowErrors(['The workflow has no owner.']); // belongs to no eleme
 Each call replaces that element's host errors. They appear with the editor's own validation issues: on the element, in the count on the Validate button, in the Validate panel and in the export warning. The marks on elements stay visible when the Validate button or the toolbar is hidden.
 
 Host errors are not an undo step and are not saved in the BPMN file. Changing them sends a change notification with no events. They follow the element when its id changes. Removing an element hides its errors, and undo or redo brings them back with it. `newDiagram` and `importDiagram` clear them all. When errors depend on data recorded with `recordChange`, recompute them on `history.undo` and `history.redo`.
+
+### Input and output fields
+
+The host can describe what an element takes in and returns. An element with fields shows a small toggle with their count. Clicking it opens a read-only list below the element, or below the title bar of a sub-process. The list shows names and optional types only. Values stay in the host and are edited in the host's form.
+
+Fields are available on `serviceTask`, `externalTask`, `userTask`, `callActivity` and `subProcess`. Declare them on the palette entry, which then needs a `hostRef`:
+
+```ts
+{
+  id: 'user-details',
+  label: 'Get user details',
+  bpmnType: 'bpmn:ServiceTask',
+  taskDefinition: 'external',
+  hostRef: 'users.details.v1',
+  icon: 'Globe',
+  inputs: [{ name: 'userId', type: 'string' }, { name: 'apiKey' }],
+  outputs: [{ name: 'user', type: 'UserDetails' }],
+}
+```
+
+- `name` is required and unique within its list. An input and an output may share a name.
+- `type` is optional display text. The editor does not interpret it.
+- List root-level fields only. A complex object is one field.
+
+For fields that differ per element, such as those of a call activity, and to mark fields invalid:
+
+```ts
+editor.setElementFields('Call_1', { inputs: [{ name: 'invoiceId' }], outputs: [{ name: 'paid', type: 'boolean' }] });
+editor.setElementFields('Call_1', {});   // no fields
+editor.setElementFields('Call_1', null); // back to the palette fields
+
+editor.setFieldErrors('Task_1', { inputs: { apiKey: 'API key is required.' } });
+editor.setFieldErrors('Task_1', {});     // all valid again
+```
+
+- `setElementFields` replaces both lists and also works on elements without a `hostRef`.
+- `setFieldErrors` replaces all field errors of the element. An invalid field gets a red border and shows its message on hover or focus.
+- Each field error also counts as an error of the element, with `source: 'host'` and `field: { direction, name }`. Do not send the same message through `setElementErrors` as well. Clicking the error in the element's error list opens the fields at that field.
+- An error for a name that is not a field is kept and ignored until such a field exists, so the two commands can arrive in any order.
+- Both commands follow the same lifecycle as host errors: no undo step, nothing in the BPMN file, kept through id changes and undo, and cleared by `newDiagram` and `importDiagram`.
+
+Clicking a field selects it and its element and publishes `element.fieldClicked`. When the selection changes, `selection.changed` comes first in the same transaction. The list stays open while the user works outside the canvas, so fixes in the host's form show up in place.
+
+### Field links
+
+When the host takes an input's value from another element's output, it can tell the editor about that dependency. The editor only displays links. Values and the way they are assigned stay in the host.
+
+```ts
+editor.setFieldLinks('Onboard_1', {
+  customer: [
+    { elementId: 'User_1', output: 'user' },
+    { elementId: 'Charge_1', output: 'receipt' },
+  ],
+});
+editor.setFieldLinks('Onboard_1', {}); // no links
+```
+
+- Clicking an input in the field list gives every element that supplies it a glowing border. Clicking an output does the same for every element that uses it. The selected field also lists the linked fields. The glow lasts until another field is selected or the list closes.
+- Each call replaces all links of that element's inputs. Every input takes an array, also for a single source. An empty array means no links. A source repeated for one input counts once.
+- Links connect root-level fields. For a complex object, list each output that fills one of its nested fields.
+- Declare links on the input side only. The editor derives the reverse direction.
+- Both elements must exist (`not_found`) and support fields (`invalid_type`). An input cannot link to an output of its own element (`invalid_links`).
+- The editor does not check types or the order of elements in the flow. Use `setFieldErrors` to report such problems.
+- A link for a field name that does not exist is kept and ignored until the field exists.
+- Links follow the same lifecycle as field errors, on both ends: no undo step, no event, nothing in the BPMN file, kept through id changes and undo, and cleared by `newDiagram` and `importDiagram`. A link to a deleted source is ignored until undo brings the source back. Leave such links out when you send an updated map, and send them again when the source returns.
 
 ### Validation
 
@@ -506,9 +777,11 @@ Rules apply per element type, to every element of that type. Use these names whe
 | `endEvent` | End Event |
 | `userTask` | User Task |
 | `serviceTask` | Service Task |
+| `externalTask` | External Task |
 | `exclusiveGateway` | Exclusive Gateway (Decision) |
 | `parallelGateway` | Parallel Gateway |
 | `inclusiveGateway` | Inclusive Gateway (Multi Router) |
+| `eventBasedGateway` | Event-Based Gateway |
 | `timerEvent` | Timer |
 | `scheduleEvent` | Schedule |
 | `messageEvent` | Message |
@@ -525,10 +798,11 @@ Each type takes the settings below. For `parallelGateway` and `inclusiveGateway`
 | `outgoing.min`, `outgoing.max` | Limit | [Per type](#default-flow-limits) | Number of flows out of the element. | V22 |
 | `incoming.allowedTypes` | Array of types | All types | Only these types may send a flow to the element. `[]` allows none. | V24 |
 | `incoming.blockedTypes` | Array of types | `[]` | These types may not send a flow to the element. | V24 |
-| `outgoing.allowedTypes` | Array of types | All types | The element may send a flow only to these types. `[]` allows none. | V24 |
+| `outgoing.allowedTypes` | Array of types | All types, except for `eventBasedGateway` | The element may send a flow only to these types. `[]` allows none. | V24 |
 | `outgoing.blockedTypes` | Array of types | `[]` | The element may not send a flow to these types. | V24 |
 | `nameRequired` | Boolean | `false` | The element needs a name. Whitespace alone counts as empty. | V23 |
 
+- By default `eventBasedGateway` may send flows only to `timerEvent`, `scheduleEvent` and `messageEvent`. Setting its `outgoing.allowedTypes` replaces that list.
 - A type listed in both `allowedTypes` and `blockedTypes` is blocked.
 - `allowedTypes` and `blockedTypes` name the type at the other end, without a fork or join mode.
 - The error goes on the element whose rule is broken. When the source's `outgoing` rule and the target's `incoming` rule both forbid a flow, both elements get an error.
@@ -541,6 +815,7 @@ Each type takes the settings below. For `parallelGateway` and `inclusiveGateway`
 | `startEvent` | Exactly 0, fixed | 0 to 1 |
 | `endEvent` | 0 or more | Exactly 0, fixed |
 | `exclusiveGateway` | 0 or more | Exactly 2 |
+| `eventBasedGateway` | 0 or more | At least 2 |
 | `parallelGateway.fork`, `inclusiveGateway.fork` | 0 or more | At least 2, built-in minimum |
 | `parallelGateway.join`, `inclusiveGateway.join` | At least 2, built-in minimum | Exactly 1, fixed |
 | All other types | 0 or more | 0 or more |
@@ -650,7 +925,7 @@ const stop = editor.subscribeToChanges(({ transactionId, cause, events, validati
 });
 
 // validation = { full, workflow: ValidationState, elements: Record<id, ValidationState> }
-// ValidationState = { valid, errors: [{ ruleId, message, source: 'editor' | 'host' }] }
+// ValidationState = { valid, errors: [{ ruleId, message, source: 'editor' | 'host', field? }] }
 ```
 
 - `workflow.valid` is true only when neither the workflow nor any element has errors. `workflow.errors` lists the errors that belong to no element.

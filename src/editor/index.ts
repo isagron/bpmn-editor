@@ -6,8 +6,18 @@ export {
   type PaletteLoadResult,
 } from './BpmnEditor';
 export type { EditorUiConfig } from './uiConfig';
+export type { ExtensionNamespace } from '@/bpmn';
+export type { ElementState } from './elementStates';
+export type {
+  CanvasMode,
+  ElementExecution,
+  ElementExecutionState,
+  ExecutionOverlay,
+  WorkflowExecution,
+  WorkflowExecutionState,
+} from './executionOverlay';
 export { ACTION_ICON_NAMES, type ActionIconName, type EditorAction, type EditorActions } from './hostActions';
-export type { PaletteValidationError } from '@/palette';
+export type { ElementAction, PaletteValidationError } from '@/palette';
 export type {
   CommandError,
   CommandErrorCode,
@@ -31,6 +41,7 @@ export {
   type ConnectionSnapshot,
   type DiagramReplacedDetail,
   type EditorMenu,
+  type ElementFieldClickedDetail,
   type ElementIdChangedDetail,
   type ElementPropertiesChangedDetail,
   type ElementSnapshot,
@@ -55,6 +66,13 @@ export {
   type BpmnNodeType,
   type CountLimit,
   type ElementCountLimit,
+  type ElementField,
+  type ElementFields,
+  type FieldDirection,
+  type FieldErrors,
+  type FieldLink,
+  type FieldLinks,
+  type FieldRef,
   type FlowRules,
   type GatewayMode,
   type GatewayRules,

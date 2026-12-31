@@ -1,2 +1,0 @@
-# Data node
-I Want to be able to define per element data node. Data node are not part of the execution flow. they are UI representetive of data assoicate with an element. For example if i have an get-balance task, a data node can be the bank credentials

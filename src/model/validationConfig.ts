@@ -9,7 +9,7 @@ export interface CountLimit {
 }
 
 export interface FlowRules extends CountLimit {
-  /** Types allowed at the other end. Omitted allows all types. */
+  /** Types allowed at the other end. Omitted allows all types, except out of an event-based gateway. */
   allowedTypes?: BpmnNodeType[];
   /** Types refused at the other end. Wins over `allowedTypes`. */
   blockedTypes?: BpmnNodeType[];
@@ -110,7 +110,21 @@ export function defaultFlowLimit(type: BpmnNodeType, direction: Direction, mode?
   if (type === 'startEvent') return direction === 'incoming' ? fixed(0) : { min: 0, max: 1 };
   if (type === 'endEvent') return direction === 'outgoing' ? fixed(0) : NONE;
   if (type === 'exclusiveGateway' && direction === 'outgoing') return { min: 2, max: 2 };
+  if (type === 'eventBasedGateway' && direction === 'outgoing') return { min: 2, max: null };
   return NONE;
+}
+
+/** An event-based gateway waits for intermediate catch events. Null allows every type. */
+function defaultAllowedTypes(type: BpmnNodeType, direction: Direction): ReadonlySet<BpmnNodeType> | null {
+  if (type === 'eventBasedGateway' && direction === 'outgoing') {
+    return new Set<BpmnNodeType>(['timerEvent', 'scheduleEvent', 'messageEvent']);
+  }
+  return null;
+}
+
+/** Whether the rules accept `other` at the other end of a flow. */
+export function allowsFlowType(rules: ResolvedFlowRules, other: BpmnNodeType): boolean {
+  return !rules.blockedTypes.has(other) && (rules.allowedTypes === null || rules.allowedTypes.has(other));
 }
 
 function defaultSubProcessCount(type: BpmnNodeType): LimitDefault {
@@ -207,11 +221,11 @@ class Reader {
     return out;
   }
 
-  flow(value: unknown, path: string, base: LimitDefault): ResolvedFlowRules {
+  flow(value: unknown, path: string, base: LimitDefault, allowed: ReadonlySet<BpmnNodeType> | null): ResolvedFlowRules {
     const obj = this.object(value, path, ['min', 'max', 'allowedTypes', 'blockedTypes']);
     return {
       ...this.limit(obj, path, base),
-      allowedTypes: obj.allowedTypes === undefined ? null : this.types(obj.allowedTypes, join(path, 'allowedTypes')),
+      allowedTypes: obj.allowedTypes === undefined ? allowed : this.types(obj.allowedTypes, join(path, 'allowedTypes')),
       blockedTypes: obj.blockedTypes === undefined ? new Set() : this.types(obj.blockedTypes, join(path, 'blockedTypes')),
     };
   }
@@ -219,8 +233,8 @@ class Reader {
   rules(value: unknown, path: string, type: BpmnNodeType, mode?: GatewayMode): ResolvedTypeRules {
     const obj = this.object(value, path, ['incoming', 'outgoing', 'nameRequired']);
     return {
-      incoming: this.flow(obj.incoming, join(path, 'incoming'), defaultFlowLimit(type, 'incoming', mode)),
-      outgoing: this.flow(obj.outgoing, join(path, 'outgoing'), defaultFlowLimit(type, 'outgoing', mode)),
+      incoming: this.flow(obj.incoming, join(path, 'incoming'), defaultFlowLimit(type, 'incoming', mode), defaultAllowedTypes(type, 'incoming')),
+      outgoing: this.flow(obj.outgoing, join(path, 'outgoing'), defaultFlowLimit(type, 'outgoing', mode), defaultAllowedTypes(type, 'outgoing')),
       nameRequired: this.bool(obj, 'nameRequired', path, false),
     };
   }

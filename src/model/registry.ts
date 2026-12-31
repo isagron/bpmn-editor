@@ -42,6 +42,16 @@ export const NODE_TYPE_REGISTRY: Record<BpmnNodeType, NodeTypeDescriptor> = {
     allowOutgoing: true,
     createDefaultProperties: () => ({}),
   },
+  externalTask: {
+    type: 'externalTask',
+    label: 'External Task',
+    category: 'tasks',
+    defaultSize: { width: 240, height: 64 },
+    idPrefix: 'ExternalTask_',
+    allowIncoming: true,
+    allowOutgoing: true,
+    createDefaultProperties: () => ({}),
+  },
   exclusiveGateway: {
     type: 'exclusiveGateway',
     label: 'Exclusive Gateway',
@@ -68,6 +78,16 @@ export const NODE_TYPE_REGISTRY: Record<BpmnNodeType, NodeTypeDescriptor> = {
     category: 'gateways',
     defaultSize: { width: 50, height: 50 },
     idPrefix: 'InclusiveGateway_',
+    allowIncoming: true,
+    allowOutgoing: true,
+    createDefaultProperties: () => ({}),
+  },
+  eventBasedGateway: {
+    type: 'eventBasedGateway',
+    label: 'Event-Based Gateway',
+    category: 'gateways',
+    defaultSize: { width: 50, height: 50 },
+    idPrefix: 'EventBasedGateway_',
     allowIncoming: true,
     allowOutgoing: true,
     createDefaultProperties: () => ({}),
@@ -143,6 +163,31 @@ export const NODE_TYPE_LIST: NodeTypeDescriptor[] = Object.values(NODE_TYPE_REGI
 
 export function getNodeDescriptor(type: BpmnNodeType): NodeTypeDescriptor {
   return NODE_TYPE_REGISTRY[type];
+}
+
+/**
+ * Approximate size of a node as drawn on the canvas. The BPMN default sizes are often
+ * much smaller than the cards, pills, and gateway shapes.
+ */
+export function renderedSize(type: BpmnNodeType | undefined): Size {
+  switch (type) {
+    case 'startEvent':
+    case 'endEvent':
+      return { width: 120, height: 40 };
+    case 'timerEvent':
+    case 'scheduleEvent':
+    case 'messageEvent':
+      return { width: 160, height: 42 };
+    case 'exclusiveGateway':
+    case 'parallelGateway':
+    case 'inclusiveGateway':
+    case 'eventBasedGateway':
+      return { width: 180, height: 56 };
+    case 'subProcess':
+      return { ...getNodeDescriptor(type).defaultSize };
+    default:
+      return { width: 240, height: 62 };
+  }
 }
 
 export function generateElementId(prefix: string, existingIds: Set<string>): string {

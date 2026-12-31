@@ -6,6 +6,8 @@ import type { BpmnNodeData } from '../types';
 import { ErrorBadge } from './ErrorBadge';
 import { ConnectHandle } from './ConnectHandle';
 import { NodeActionMenu } from './NodeActionMenu';
+import { NodeExecution } from './NodeExecution';
+import { NodeStates } from './NodeStates';
 import { nodeAccentColor, nodeAccentSoft } from './nodeAccent';
 
 export function ParallelGatewayNode({ data, selected, type }: NodeProps) {
@@ -26,6 +28,8 @@ export function ParallelGatewayNode({ data, selected, type }: NodeProps) {
       )}
     >
       <NodeActionMenu selected={selected} gatewayMode={mode} />
+      <NodeStates />
+      <NodeExecution />
       <div
         className="absolute inset-y-0 left-0 w-[3px] rounded-l-[11px]"
         style={{ backgroundColor: accent }}

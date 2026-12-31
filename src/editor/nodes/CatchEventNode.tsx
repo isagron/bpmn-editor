@@ -6,6 +6,8 @@ import type { BpmnNodeData } from '../types';
 import { ErrorBadge } from './ErrorBadge';
 import { ConnectHandle } from './ConnectHandle';
 import { NodeActionMenu } from './NodeActionMenu';
+import { NodeExecution } from './NodeExecution';
+import { NodeStates } from './NodeStates';
 import { catchEventSummary, isCatchEventType, type CatchEventType } from './catchEventSummary';
 import { nodeAccentColor, nodeAccentSoft } from './nodeAccent';
 
@@ -39,6 +41,8 @@ export function CatchEventNode({ type, data, selected }: NodeProps) {
       )}
     >
       <NodeActionMenu selected={selected} />
+      <NodeStates />
+      <NodeExecution />
       <Handle type="target" position={Position.Left} id="left" />
 
       <div
@@ -55,7 +59,7 @@ export function CatchEventNode({ type, data, selected }: NodeProps) {
         <span className="whitespace-nowrap text-[13px] font-medium text-[var(--text-primary)]">
           {nodeData.name || label}
         </span>
-        <span className="whitespace-nowrap text-[11px] text-[var(--text-muted)]">{summary}</span>
+        <span dir="auto" className="whitespace-nowrap text-left text-[11px] text-[var(--text-muted)]">{summary}</span>
       </div>
 
       <ErrorBadge errors={nodeData.errors} />

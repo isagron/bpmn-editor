@@ -8,8 +8,10 @@ import { isPaletteFolder, type PaletteConfig, type PaletteElement, type PaletteN
  * Revision 1: Inputs, Events, Flow Control and Actions as first shipped.
  * Revision 2: Timer, Schedule and Message events, Nested Workflow and Inline Sub-Process.
  * Revision 3: separate fork and join entries for gateways.
+ * Revision 4: External Task.
+ * Revision 5: Event Gateway.
  */
-export const PALETTE_REVISION = 3;
+export const PALETTE_REVISION = 5;
 
 /** Elements added in revision 2. Only these are merged into saved palettes. */
 export const REVISION_2_ELEMENT_IDS: readonly string[] = [
@@ -90,4 +92,33 @@ export function addRevision3Elements(saved: PaletteConfig, builtIn: PaletteConfi
     ...saved,
     categories: saved.categories.map((category) => ({ ...category, children: upgrade(category.children) })),
   };
+}
+
+/** Adds External Task after the built-in Service Task, or at the end of its folder. */
+export function addRevision4Elements(saved: PaletteConfig, builtIn: PaletteConfig): PaletteConfig {
+  return addBuiltInElement(saved, builtIn, 'action-external-task', 'action-service-task');
+}
+
+/** Adds Event Gateway at the end of its folder. */
+export function addRevision5Elements(saved: PaletteConfig, builtIn: PaletteConfig): PaletteConfig {
+  return addBuiltInElement(saved, builtIn, 'event-gateway');
+}
+
+/** Adds a built-in element the saved palette lacks, after `afterId` or at the end of its folder. */
+function addBuiltInElement(saved: PaletteConfig, builtIn: PaletteConfig, id: string, afterId?: string): PaletteConfig {
+  const found = findElementsById(builtIn.categories, new Set([id]))[0];
+  if (!found || collectPaletteIds(saved).has(id)) return saved;
+  const element = { ...found.element };
+
+  const upgrade = (nodes: PaletteNode[]): PaletteNode[] =>
+    nodes.map((node) => {
+      if (!isPaletteFolder(node)) return node;
+      const children = upgrade(node.children);
+      if (node.id !== found.folderId) return { ...node, children };
+      const at = children.findIndex((child) => child.id === afterId);
+      children.splice(at < 0 ? children.length : at + 1, 0, element);
+      return { ...node, children };
+    });
+
+  return { ...saved, categories: upgrade(saved.categories) as PaletteConfig['categories'] };
 }

@@ -76,7 +76,10 @@ function keepInExport(node: HTMLElement): boolean {
     !classList.contains('react-flow__resize-control') &&
     !classList.contains('react-flow__nodesselection') &&
     !classList.contains('react-flow__node-toolbar') &&
-    !classList.contains('bpmn-flow-control')
+    !classList.contains('bpmn-flow-control') &&
+    !classList.contains('bpmn-fields-toggle') &&
+    !classList.contains('bpmn-link-glow') &&
+    !(node instanceof HTMLInputElement && node.getAttribute('aria-label') === 'Flow label')
   );
 }
 

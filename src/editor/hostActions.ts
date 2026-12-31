@@ -1,38 +1,7 @@
 import type { ActionTriggeredDetail, EditorMenu } from '@/events/types';
-import { checkCustomIconSvg } from '@/palette/customIcons';
-import { customIconIdFromRef, isCustomIconRef, isPaletteIconName, isValidCustomIconId } from '@/palette';
+import { isSupportedActionIcon } from '@/palette/elementActions';
 
-/** Built-in icons for host actions, in addition to every palette icon. */
-export const ACTION_ICON_NAMES = [
-  'Save',
-  'Plus',
-  'Pencil',
-  'Trash2',
-  'Copy',
-  'RefreshCw',
-  'Download',
-  'Upload',
-  'Rocket',
-  'Share2',
-  'Info',
-  'Eye',
-  'ExternalLink',
-  'Link',
-  'Search',
-  'History',
-  'Check',
-  'CircleHelp',
-  'Star',
-  'Archive',
-] as const;
-
-export type ActionIconName = (typeof ACTION_ICON_NAMES)[number];
-
-const ACTION_ICON_SET: ReadonlySet<string> = new Set(ACTION_ICON_NAMES);
-
-export function isActionIconName(name: string): name is ActionIconName {
-  return ACTION_ICON_SET.has(name);
-}
+export { ACTION_ICON_NAMES, isActionIconName, isInlineSvg, type ActionIconName } from '@/palette/elementActions';
 
 /** An action the host adds to an editor menu. Clicking it publishes `action.triggered`. */
 export interface EditorAction {
@@ -62,18 +31,8 @@ export type ResolvedEditorActions = Record<EditorMenu, ResolvedEditorAction[]>;
 
 export const EDITOR_MENUS: readonly EditorMenu[] = ['palette', 'category', 'toolbar'];
 
-export function isInlineSvg(icon: string): boolean {
-  return icon.trimStart().startsWith('<');
-}
-
 function isText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
-}
-
-function isSupportedIcon(icon: string): boolean {
-  if (isInlineSvg(icon)) return checkCustomIconSvg(icon).ok;
-  if (isCustomIconRef(icon)) return isValidCustomIconId(customIconIdFromRef(icon));
-  return isPaletteIconName(icon) || isActionIconName(icon);
 }
 
 function warn(path: string, message: string) {
@@ -105,7 +64,7 @@ export function resolveEditorActions(actions?: EditorActions): ResolvedEditorAct
       seen.add(id);
       const entry: ResolvedEditorAction = { id, label: action.label };
       if (action.icon !== undefined && action.icon !== null) {
-        if (isText(action.icon) && isSupportedIcon(action.icon)) entry.icon = action.icon;
+        if (isText(action.icon) && isSupportedActionIcon(action.icon)) entry.icon = action.icon;
         else warn(path, 'the icon is not supported, so the action is shown without it.');
       }
       resolved[menu].push(entry);
@@ -125,6 +84,14 @@ export function toActionDetail(
     menu,
     ...(category ? { categoryId: category.id, categoryLabel: category.label } : {}),
   };
+}
+
+/** Detail of a click on a custom action of an element. */
+export function toElementActionDetail(
+  action: ResolvedEditorAction,
+  element: { id: string; hostRef?: string },
+): ActionTriggeredDetail {
+  return { actionId: action.id, label: action.label, menu: 'element', elementId: element.id, hostRef: element.hostRef ?? null };
 }
 
 /**

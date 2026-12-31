@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils';
 import type { BpmnNodeData } from '../types';
 import { ErrorBadge } from './ErrorBadge';
 import { NodeActionMenu } from './NodeActionMenu';
+import { NodeExecution } from './NodeExecution';
+import { NodeStates } from './NodeStates';
 import { nodeAccentColor, nodeAccentSoft } from './nodeAccent';
 
 export function EndEventNode({ data, selected, type }: NodeProps) {
@@ -24,6 +26,8 @@ export function EndEventNode({ data, selected, type }: NodeProps) {
       )}
     >
       <NodeActionMenu selected={selected} />
+      <NodeStates />
+      <NodeExecution />
       <div
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
         style={{

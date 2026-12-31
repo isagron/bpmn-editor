@@ -66,6 +66,18 @@
   --edge-stroke: #a1a1aa;
   --danger: #e11d48;
   --danger-soft: #fff1f2;
+
+  --dependency: #0891b2;
+  --dependency-soft: #ecfeff;
+
+  --exec-progress: #4f46e5;
+  --exec-waiting: #d97706;
+  --exec-completed: #059669;
+  --exec-failed: #e11d48;
+  --exec-terminated: #52525b;
+  --exec-path: #4f46e5;
+  --exec-iteration: #0f766e;
+  --exec-retry: #c2410c;
 }
 
 .bpmn-editor.dark {
@@ -106,6 +118,60 @@
   --edge-stroke: #52525b;
   --danger: #fb7185;
   --danger-soft: rgba(244, 63, 94, 0.15);
+
+  --dependency: #22d3ee;
+  --dependency-soft: rgba(6, 182, 212, 0.14);
+
+  --exec-progress: #818cf8;
+  --exec-waiting: #fbbf24;
+  --exec-completed: #34d399;
+  --exec-failed: #fb7185;
+  --exec-terminated: #a1a1aa;
+  --exec-path: #818cf8;
+  --exec-iteration: #2dd4bf;
+  --exec-retry: #fb923c;
+}
+
+/* Glow around elements linked to the selected field. */
+.bpmn-link-glow {
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--dependency);
+  border-radius: 15px;
+  box-shadow: 0 0 14px 3px color-mix(in srgb, var(--dependency) 55%, transparent);
+  pointer-events: none;
+  animation: bpmn-link-glow-in 160ms ease-out;
+}
+.rounded-2xl > .bpmn-link-glow {
+  border-radius: 19px;
+}
+@keyframes bpmn-link-glow-in {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bpmn-link-glow { animation: none; }
+}
+
+@keyframes bpmn-exec-spin {
+  to { transform: rotate(360deg); }
+}
+.bpmn-exec-spin {
+  animation: bpmn-exec-spin 1s linear infinite;
+}
+.bpmn-exec-progress {
+  animation: bpmn-exec-pulse 1.4s ease-in-out infinite;
+}
+@keyframes bpmn-exec-pulse {
+  50% { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bpmn-exec-spin,
+  .bpmn-exec-progress { animation: none; }
+}
+
+.bpmn-editor.execution-mode .react-flow__handle {
+  opacity: 0 !important;
+  pointer-events: none;
 }
 
 /* The editor fills its parent and is the frame of reference for its overlays. */

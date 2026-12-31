@@ -142,10 +142,15 @@ describe('BPMN 2.0 XML <-> Model conversion', () => {
     const xml = await exportBpmnXml(diagram);
     const reimported = await importBpmnXml(xml);
 
-    expect(reimported.nodes).toEqual(diagram.nodes);
+    expect(reimported.nodes).toEqual(
+      diagram.nodes.map((node) => ({
+        ...node,
+        size: { width: 120, height: 40 },
+      })),
+    );
     expect(reimported.edges[0].waypoints).toEqual([
-      { x: 136, y: 138 },
-      { x: 320, y: 138 },
+      { x: 220, y: 140 },
+      { x: 320, y: 140 },
     ]);
   });
 });

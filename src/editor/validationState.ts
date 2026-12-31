@@ -1,10 +1,12 @@
 import { createTransactionId, type CanvasEvent, type CanvasEventCause } from '@/events';
-import type { ValidationRuleId, ValidationViolation } from '@/model';
+import type { FieldRef, ValidationRuleId, ValidationViolation } from '@/model';
 
 export interface ValidationError {
   ruleId: ValidationRuleId;
   message: string;
   source: 'editor' | 'host';
+  /** The input or output field this error is about, for errors from `setFieldErrors`. */
+  field?: FieldRef;
 }
 
 export interface ValidationState {
@@ -53,8 +55,9 @@ export function buildValidation(
   const elements: Record<string, ValidationState> = {};
   for (const id of elementIds) elements[id] = { valid: true, errors: [] };
   const workflow: ValidationState = { valid: violations.length === 0, errors: [] };
-  for (const { elementId, ruleId, message } of violations) {
+  for (const { elementId, ruleId, message, field } of violations) {
     const error: ValidationError = { ruleId, message, source: ruleId === 'host' ? 'host' : 'editor' };
+    if (field) error.field = { ...field };
     const state = elementId !== undefined && Object.prototype.hasOwnProperty.call(elements, elementId)
       ? elements[elementId]
       : undefined;
@@ -73,7 +76,11 @@ export function sameState(a: ValidationState | undefined, b: ValidationState | u
   return (
     a.valid === b.valid &&
     a.errors.length === b.errors.length &&
-    a.errors.every((e, i) => e.ruleId === b.errors[i].ruleId && e.message === b.errors[i].message)
+    a.errors.every((e, i) => e.ruleId === b.errors[i].ruleId &&
+        e.message === b.errors[i].message &&
+        e.field?.direction === b.errors[i].field?.direction &&
+        e.field?.name === b.errors[i].field?.name,
+    )
   );
 }
 
@@ -107,7 +114,11 @@ function referencedElements(events: readonly CanvasEvent[], flows: readonly Flow
         add(event.detail.newId);
         break;
       case 'element.moved':
+      case 'element.fieldClicked':
       case 'element.propertiesChanged':
+        add(event.detail.elementId);
+        break;
+      case 'action.triggered':
         add(event.detail.elementId);
         break;
       case 'element.parentChanged':

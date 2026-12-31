@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNodeId, useStore } from '@xyflow/react';
 import { AlertCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ValidationViolation } from '@/model';
+import { ExecutionContext } from '../executionContext';
+import { FieldsContext } from '../fieldsContext';
 import { EDITOR_ROOT_CLASS, useEditorKeyDown } from '../keyboardScope';
 
 interface ErrorBadgeProps {
@@ -20,7 +22,8 @@ const stop = (event: SyntheticEvent) => event.stopPropagation();
 
 /** Red marker on a node with validation errors. Clicking it opens the list of those errors. */
 export function ErrorBadge({ errors, variant = 'badge' }: ErrorBadgeProps) {
-  if (!errors || errors.length === 0) return null;
+  const execution = useContext(ExecutionContext).execution;
+  if (execution || !errors || errors.length === 0) return null;
   return <ErrorPopover errors={errors} variant={variant} />;
 }
 
@@ -31,6 +34,7 @@ function ErrorPopover({ errors, variant }: { errors: ValidationViolation[]; vari
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const open = root !== null;
   const nodeId = useNodeId();
+  const fields = useContext(FieldsContext);
   // Follow the node while the canvas pans or zooms, or the node moves.
   const anchorKey = useStore((s) => {
     if (!open) return '';
@@ -172,8 +176,22 @@ function ErrorPopover({ errors, variant }: { errors: ValidationViolation[]; vari
             </div>
             <ul className="min-h-0 divide-y divide-[var(--border)] overflow-y-auto">
               {errors.map((error, index) => (
-                <li key={`${error.ruleId}-${index}`} className="px-3.5 py-2 text-xs break-words text-[var(--text-primary)]">
-                  {error.message}
+                <li key={`${error.ruleId}-${index}`} className="text-xs break-words text-[var(--text-primary)]">
+                  {error.field && fields && nodeId ? (
+                    <button
+                      type="button"
+                      title={`Show ${error.field.direction} ${error.field.name}`}
+                      onClick={() => {
+                        close();
+                        fields.show({ nodeId, focus: error.field });
+                      }}
+                      className="block w-full cursor-pointer px-3.5 py-2 text-left hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    >
+                      {error.message}
+                    </button>
+                  ) : (
+                    <div className="px-3.5 py-2">{error.message}</div>
+                  )}
                 </li>
               ))}
             </ul>

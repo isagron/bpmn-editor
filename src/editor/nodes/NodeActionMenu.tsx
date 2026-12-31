@@ -2,7 +2,10 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { NodeToolbar, Position, useNodeId, useReactFlow, useStore } from '@xyflow/react';
 import { ArrowLeftRight, Trash2 } from 'lucide-react';
 import type { GatewayMode } from '@/model';
+import { ElementActionsContext } from '../elementActionsContext';
+import { ExecutionContext } from '../executionContext';
 import { GatewayModeContext } from '../gatewayModeContext';
+import { ActionIcon } from '../icons/ActionIcon';
 
 interface NodeActionMenuProps {
   /** When true the menu stays visible even without hover. */
@@ -19,7 +22,10 @@ interface NodeActionMenuProps {
  */
 export function NodeActionMenu({ selected = false, gatewayMode, offset = 8 }: NodeActionMenuProps) {
   const id = useNodeId();
+  const execution = useContext(ExecutionContext).execution;
   const setGatewayMode = useContext(GatewayModeContext);
+  const elementActions = useContext(ElementActionsContext);
+  const customActions = (id && elementActions?.byNode.get(id)) || [];
   const modeTargets: GatewayMode[] =
     gatewayMode === undefined || !setGatewayMode ? [] : gatewayMode === null ? ['fork', 'join'] : [gatewayMode === 'fork' ? 'join' : 'fork'];
   const { deleteElements } = useReactFlow();
@@ -59,6 +65,8 @@ export function NodeActionMenu({ selected = false, gatewayMode, offset = 8 }: No
     };
   }, [id, domNode]);
 
+  if (execution) return null;
+
   return (
     <NodeToolbar
       isVisible={selected || hovered}
@@ -84,6 +92,21 @@ export function NodeActionMenu({ selected = false, gatewayMode, offset = 8 }: No
           >
             <ArrowLeftRight className="h-3.5 w-3.5" />
             Switch to {mode}
+          </button>
+        ))}
+        {customActions.map((action) => (
+          <button
+            key={action.id}
+            type="button"
+            className="nodrag nopan flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
+            title={action.label}
+            aria-label={action.label}
+            onClick={(event) => {
+              event.stopPropagation();
+              if (id) elementActions?.trigger(id, action);
+            }}
+          >
+            <ActionIcon icon={action.icon} library={elementActions?.library ?? {}} />
           </button>
         ))}
         <button

@@ -228,11 +228,12 @@ describe('legacy action migration', () => {
     // Built-in actions stay first, the duplicate is skipped, and the new legacy action is appended.
     expect(actions?.children.map((c) => c.id)).toEqual([
       'action-service-task',
+      'action-external-task',
       'action-nested-workflow',
       'action-inline-sub-process',
       'action-1',
     ]);
-    expect(actions?.children[3]).toMatchObject({
+    expect(actions?.children[4]).toMatchObject({
       label: 'Charge Card',
       bpmnType: 'bpmn:ServiceTask',
       defaultName: 'Charge Card',

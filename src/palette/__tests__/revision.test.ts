@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addRevision2Elements, createDefaultPalette, validatePaletteConfig, type PaletteConfig } from '../index';
+import { addRevision2Elements, addRevision4Elements, addRevision5Elements, removePaletteNode, createDefaultPalette, validatePaletteConfig, type PaletteConfig } from '../index';
 
 function childIds(config: PaletteConfig, folderId: string): string[] {
   return config.categories.find((c) => c.id === folderId)?.children.map((c) => c.id) ?? [];
@@ -25,6 +25,7 @@ describe('palette revision 2 upgrade', () => {
     expect(childIds(upgraded, 'events')).toEqual(['start', 'end', 'timer', 'schedule', 'message']);
     expect(childIds(upgraded, 'actions')).toEqual([
       'action-service-task',
+      'action-external-task',
       'action-nested-workflow',
       'action-inline-sub-process',
     ]);
@@ -68,5 +69,31 @@ describe('palette revision 2 upgrade', () => {
     const once = addRevision2Elements(revision1Palette(), createDefaultPalette());
     const twice = addRevision2Elements(once, createDefaultPalette());
     expect(twice).toEqual(once);
+  });
+});
+
+describe('palette revision 4 upgrade', () => {
+  it('adds External Task after Service Task, once', () => {
+    const saved = removePaletteNode(createDefaultPalette(), 'action-external-task');
+    const upgraded = addRevision4Elements(saved, createDefaultPalette());
+    expect(upgraded).toEqual(createDefaultPalette());
+    expect(addRevision4Elements(upgraded, createDefaultPalette())).toEqual(upgraded);
+  });
+
+  it('appends External Task when Service Task was removed', () => {
+    const saved = removePaletteNode(
+      removePaletteNode(createDefaultPalette(), 'action-external-task'),
+      'action-service-task',
+    );
+    expect(childIds(addRevision4Elements(saved, createDefaultPalette()), 'actions').at(-1)).toBe('action-external-task');
+  });
+});
+
+describe('palette revision 5 upgrade', () => {
+  it('adds Event Gateway to Flow Control, once', () => {
+    const saved = removePaletteNode(createDefaultPalette(), 'event-gateway');
+    const upgraded = addRevision5Elements(saved, createDefaultPalette());
+    expect(upgraded).toEqual(createDefaultPalette());
+    expect(addRevision5Elements(upgraded, createDefaultPalette())).toEqual(upgraded);
   });
 });

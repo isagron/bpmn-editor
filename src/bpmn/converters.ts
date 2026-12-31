@@ -1,5 +1,6 @@
 import type BpmnModdle from 'bpmn-moddle';
 import type { BpmnNode, BpmnNodeProperties, BpmnNodeType } from '../model';
+import { BPE_PREFIX, readTaskType, writeTaskType } from './extensions';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ModdleElement = Record<string, any>;
@@ -8,8 +9,14 @@ export type ModdleElement = Record<string, any>;
 export const EVENT_DEFINITION_KINDS = ['timer', 'schedule', 'message'] as const;
 export type EventDefinitionKind = (typeof EVENT_DEFINITION_KINDS)[number];
 
+/** Which task kind distinguishes tasks that share `bpmn:ServiceTask`. */
+export const TASK_DEFINITION_KINDS = ['external'] as const;
+export type TaskDefinitionKind = (typeof TASK_DEFINITION_KINDS)[number];
+
 /** Collects root-level elements that several nodes refer to, such as `bpmn:Message` (R9.2). */
 export interface ExportContext {
+  /** Prefix of the extension namespace. */
+  extensionPrefix: string;
   /** Returns the `bpmn:Message` for a name, creating it on first use. Same name, same element. */
   messageFor(name: string): ModdleElement;
   /** Every message created so far, in creation order. */
@@ -21,6 +28,8 @@ export interface NodeConverter {
   bpmnType: string;
   /** Set for events that share `bpmnType` with others, such as the three intermediate catch events. */
   eventDefinition?: EventDefinitionKind;
+  /** Set for tasks that share `bpmnType` with a plain task. Written as `bpe:taskType`. */
+  taskDefinition?: TaskDefinitionKind;
   fromModdle: (element: ModdleElement) => BpmnNodeProperties;
   toModdle: (moddle: BpmnModdle, node: BpmnNode, ctx: ExportContext) => ModdleElement;
 }
@@ -35,6 +44,19 @@ const simpleConverter = (nodeType: BpmnNodeType, bpmnType: string): NodeConverte
       name: node.name || undefined,
     }),
 });
+
+/** External task: BPMN has none, so it is a service task marked in the editor namespace. */
+const externalTaskConverter: NodeConverter = {
+  nodeType: 'externalTask',
+  bpmnType: 'bpmn:ServiceTask',
+  taskDefinition: 'external',
+  fromModdle: () => ({}),
+  toModdle: (moddle, node, ctx) => {
+    const element = moddle.create('bpmn:ServiceTask', { id: node.id, name: node.name || undefined });
+    writeTaskType(element, 'external', ctx.extensionPrefix);
+    return element;
+  },
+};
 
 /** Inclusive and parallel gateways keep their mode in `gatewayDirection`. */
 const gatewayConverter = (nodeType: BpmnNodeType, bpmnType: string): NodeConverter => ({
@@ -175,9 +197,11 @@ export const NODE_CONVERTERS: NodeConverter[] = [
   simpleConverter('startEvent', 'bpmn:StartEvent'),
   simpleConverter('endEvent', 'bpmn:EndEvent'),
   simpleConverter('serviceTask', 'bpmn:ServiceTask'),
+  externalTaskConverter,
   simpleConverter('exclusiveGateway', 'bpmn:ExclusiveGateway'),
   gatewayConverter('parallelGateway', 'bpmn:ParallelGateway'),
   gatewayConverter('inclusiveGateway', 'bpmn:InclusiveGateway'),
+  simpleConverter('eventBasedGateway', 'bpmn:EventBasedGateway'),
   simpleConverter('userTask', 'bpmn:UserTask'),
   timerEventConverter,
   scheduleEventConverter,
@@ -201,15 +225,24 @@ export function getConverterByNodeType(nodeType: BpmnNodeType): NodeConverter | 
 export function getConverterByBpmnType(
   bpmnType: string,
   eventDefinition?: EventDefinitionKind,
+  taskDefinition?: TaskDefinitionKind,
 ): NodeConverter | undefined {
   return NODE_CONVERTERS.find(
     (converter) =>
-      converter.bpmnType === bpmnType && converter.eventDefinition === eventDefinition,
+      converter.bpmnType === bpmnType &&
+      converter.eventDefinition === eventDefinition &&
+      converter.taskDefinition === taskDefinition,
   );
 }
 
 /** Finds the converter for an element read from an XML document (imports only). */
-export function getConverterForModdleElement(element: ModdleElement): NodeConverter | undefined {
+export function getConverterForModdleElement(
+  element: ModdleElement,
+  editorPrefixes: readonly string[] = [],
+): NodeConverter | undefined {
+  if (element.$type === 'bpmn:ServiceTask' && readTaskType(element, editorPrefixes) === 'external') {
+    return externalTaskConverter;
+  }
   if (element.$type !== 'bpmn:IntermediateCatchEvent') {
     return getConverterByBpmnType(element.$type);
   }
@@ -228,12 +261,13 @@ export function getConverterForModdleElement(element: ModdleElement): NodeConver
  * Creates the export context for one export run. Message ids are `Message_<name>`,
  * with a numeric suffix if two different names would produce the same id.
  */
-export function createExportContext(moddle: BpmnModdle): ExportContext {
+export function createExportContext(moddle: BpmnModdle, extensionPrefix = BPE_PREFIX): ExportContext {
   const byName = new Map<string, ModdleElement>();
   const usedIds = new Set<string>();
   const list: ModdleElement[] = [];
 
   return {
+    extensionPrefix,
     messageFor(name) {
       const existing = byName.get(name);
       if (existing) return existing;

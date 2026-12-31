@@ -1,10 +1,14 @@
 import {
   EVENT_DEFINITION_KINDS,
+  TASK_DEFINITION_KINDS,
   getConverterByBpmnType,
   type EventDefinitionKind,
+  type TaskDefinitionKind,
 } from '../bpmn/converters';
+import { FIELD_LISTS, checkFieldList, supportsFields } from '../model/elementFields';
 import { hasGatewayMode, isGatewayMode } from '../model/gatewayMode';
 import { isCustomIconRef, customIconIdFromRef, isPaletteIconName } from './iconRegistry';
+import { checkElementActions } from './elementActions';
 import { isValidColorValue } from './colors';
 import { checkCustomIconSvg, isValidCustomIconId } from './customIcons';
 import { PALETTE_VERSION, type PaletteConfig } from './schema';
@@ -147,6 +151,14 @@ export function validatePaletteConfig(
     }
 
     const eventDefinition = node.eventDefinition;
+    const taskDefinition = node.taskDefinition;
+    const converter = isNonEmptyString(node.bpmnType)
+      ? getConverterByBpmnType(
+          node.bpmnType,
+          eventDefinition as EventDefinitionKind | undefined,
+          taskDefinition as TaskDefinitionKind | undefined,
+        )
+      : undefined;
     if (!isNonEmptyString(node.bpmnType)) {
       addError(`${path}.bpmnType`, 'bpmnType must be a non-empty string.');
     } else if (
@@ -154,7 +166,14 @@ export function validatePaletteConfig(
       !(EVENT_DEFINITION_KINDS as readonly unknown[]).includes(eventDefinition)
     ) {
       addError(`${path}.eventDefinition`, 'eventDefinition must be "timer", "schedule" or "message".');
-    } else if (!getConverterByBpmnType(node.bpmnType, eventDefinition as EventDefinitionKind | undefined)) {
+    } else if (
+      taskDefinition !== undefined &&
+      !(TASK_DEFINITION_KINDS as readonly unknown[]).includes(taskDefinition)
+    ) {
+      addError(`${path}.taskDefinition`, 'taskDefinition must be "external".');
+    } else if (!converter && taskDefinition !== undefined) {
+      addError(`${path}.taskDefinition`, 'taskDefinition "external" applies only to bpmn:ServiceTask.');
+    } else if (!converter) {
       addError(
         `${path}.bpmnType`,
         eventDefinition === undefined
@@ -175,6 +194,21 @@ export function validatePaletteConfig(
     }
     if (node.hostRef !== undefined) {
       checkHostRef(node.hostRef, `${path}.hostRef`);
+    }
+    for (const list of FIELD_LISTS) {
+      if (node[list] === undefined) continue;
+      const listPath = `${path}.${list}`;
+      if (converter && !supportsFields(converter.nodeType)) {
+        addError(listPath, `${list} apply only to tasks, call activities and sub-processes.`);
+      } else if (node.hostRef === undefined) {
+        addError(listPath, `${list} require a hostRef on the same element.`);
+      }
+      for (const problem of checkFieldList(node[list], listPath)) addError(problem.path, problem.message);
+    }
+    if (node.actions !== undefined) {
+      const actionsPath = `${path}.actions`;
+      if (node.hostRef === undefined) addError(actionsPath, 'actions require a hostRef on the same element.');
+      errors.push(...checkElementActions(node.actions, actionsPath, customIconIds));
     }
   };
 

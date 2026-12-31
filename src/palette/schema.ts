@@ -4,6 +4,9 @@
  * A node can never be both.
  */
 
+import type { ElementField } from '../model/elementFields';
+import type { ElementAction } from './elementActions';
+
 export const PALETTE_VERSION = 1 as const;
 
 export interface PaletteFolder {
@@ -26,6 +29,8 @@ export interface PaletteElement {
    * `bpmn:IntermediateCatchEvent` for Timer, Schedule and Message.
    */
   eventDefinition?: 'timer' | 'schedule' | 'message';
+  /** `external` turns a `bpmn:ServiceTask` into an external task. */
+  taskDefinition?: 'external';
   /** Mode preset for an inclusive or parallel gateway. Defaults to `fork`. */
   gatewayMode?: 'fork' | 'join';
   icon: string;
@@ -37,6 +42,12 @@ export interface PaletteElement {
    * this entry keep it in events and in the BPMN file. Must not change once diagrams use it.
    */
   hostRef?: string;
+  /** Input fields shown on the canvas. Requires `hostRef` and a task or sub-process type. */
+  inputs?: ElementField[];
+  /** Output fields shown on the canvas. Same rules as `inputs`. */
+  outputs?: ElementField[];
+  /** Host actions in the menu above the element, beside Delete. Requires `hostRef`. */
+  actions?: ElementAction[];
 }
 
 export type PaletteNode = PaletteFolder | PaletteElement;

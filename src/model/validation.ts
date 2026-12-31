@@ -1,12 +1,13 @@
+import type { FieldRef } from './elementFields';
 import { hasGatewayMode, resolveGatewayMode } from './gatewayMode';
 import { findLoopMembers, reachableFrom } from './graphRules';
 import { getNodeDescriptor } from './registry';
 import type { BpmnDiagram, BpmnEdge, BpmnNode, BpmnNodeType } from './types';
 import {
   DEFAULT_VALIDATION_CONFIG,
+  allowsFlowType as allows,
   defaultFlowLimit,
   type ModedGatewayType,
-  type ResolvedFlowRules,
   type ResolvedLimit,
   type ResolvedValidationConfig,
 } from './validationConfig';
@@ -88,6 +89,8 @@ export interface ValidationViolation {
   elementId?: string;
   ruleId: ValidationRuleId;
   message: string;
+  /** The input or output field this error is about. */
+  field?: FieldRef;
 }
 
 /**
@@ -150,10 +153,6 @@ function describeLimit({ min, max }: ResolvedLimit, count: number, singular: str
   if (max === min) return min === 0 ? `no ${plural}` : `exactly ${noun(min)}`;
   if (count < min) return `at least ${noun(min)}`;
   return `at most ${noun(max ?? 0)}`;
-}
-
-function allows(rules: ResolvedFlowRules, other: BpmnNodeType): boolean {
-  return !rules.blockedTypes.has(other) && (rules.allowedTypes === null || rules.allowedTypes.has(other));
 }
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V) {

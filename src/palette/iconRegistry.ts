@@ -12,6 +12,7 @@ export const PALETTE_ICON_NAMES = [
   'Split',
   'GitMerge',
   'Merge',
+  'Pentagon',
   'UserRound',
   'CreditCard',
   'Zap',

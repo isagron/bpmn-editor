@@ -4,8 +4,12 @@ import { Cog } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { BpmnNodeData } from '../types';
 import { ErrorBadge } from './ErrorBadge';
+import { NodeSubtitle } from './NodeFields';
 import { ConnectHandle } from './ConnectHandle';
 import { NodeActionMenu } from './NodeActionMenu';
+import { NodeLinkGlow } from './NodeLinkGlow';
+import { NodeExecution } from './NodeExecution';
+import { NodeStates } from './NodeStates';
 import { nodeAccentColor, nodeAccentSoft } from './nodeAccent';
 
 export function ServiceTaskNode({ id, data, selected, type }: NodeProps) {
@@ -27,6 +31,9 @@ export function ServiceTaskNode({ id, data, selected, type }: NodeProps) {
       )}
     >
       <NodeActionMenu selected={selected} />
+      <NodeLinkGlow />
+      <NodeStates />
+      <NodeExecution />
       {/* Thin colored left accent */}
       <div
         className="absolute inset-y-0 left-0 w-[3px] rounded-l-[11px]"
@@ -54,9 +61,7 @@ export function ServiceTaskNode({ id, data, selected, type }: NodeProps) {
           </span>
           <ErrorBadge errors={nodeData.errors} variant="inline" />
         </div>
-        <div className="mt-0.5 truncate text-[11px] leading-tight text-[var(--text-secondary)]">
-          Service task · {id}
-        </div>
+        <NodeSubtitle text={`Service task · ${id}`} fields={nodeData.fields} />
       </div>
 
       <Handle type="target" position={Position.Left} id="left" />

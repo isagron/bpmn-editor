@@ -9,3 +9,4 @@ export * from './legacyActions';
 export * from './customIcons';
 export * from './paletteDocument';
 export * from './revision';
+export * from './elementActions';

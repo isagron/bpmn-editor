@@ -31,7 +31,8 @@
         { "id": "parallel", "label": "Parallel fork", "bpmnType": "bpmn:ParallelGateway", "gatewayMode": "fork", "icon": "GitFork", "color": "node-parallel" },
         { "id": "parallel-join", "label": "Parallel join", "bpmnType": "bpmn:ParallelGateway", "gatewayMode": "join", "icon": "GitMerge", "color": "node-parallel" },
         { "id": "multi-router", "label": "Multi Router fork", "bpmnType": "bpmn:InclusiveGateway", "gatewayMode": "fork", "icon": "Split", "color": "node-router" },
-        { "id": "multi-router-join", "label": "Multi Router join", "bpmnType": "bpmn:InclusiveGateway", "gatewayMode": "join", "icon": "Merge", "color": "node-router" }
+        { "id": "multi-router-join", "label": "Multi Router join", "bpmnType": "bpmn:InclusiveGateway", "gatewayMode": "join", "icon": "Merge", "color": "node-router" },
+        { "id": "event-gateway", "label": "Event Gateway", "bpmnType": "bpmn:EventBasedGateway", "icon": "Pentagon", "color": "node-catch" }
       ]
     },
     {
@@ -46,6 +47,14 @@
           "bpmnType": "bpmn:ServiceTask",
           "icon": "Cog",
           "defaultName": "Service Task"
+        },
+        {
+          "id": "action-external-task",
+          "label": "External Task",
+          "bpmnType": "bpmn:ServiceTask",
+          "taskDefinition": "external",
+          "icon": "Globe",
+          "defaultName": "External Task"
         },
         {
           "id": "action-nested-workflow",

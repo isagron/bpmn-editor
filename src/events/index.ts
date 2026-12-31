@@ -41,6 +41,7 @@ export {
   type ConnectionSnapshot,
   type DiagramReplacedDetail,
   type EditorMenu,
+  type ElementFieldClickedDetail,
   type ElementIdChangedDetail,
   type ElementPropertiesChangedDetail,
   type ElementSnapshot,

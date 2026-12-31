@@ -28,11 +28,15 @@ export interface ResolvedPaletteElement {
   label: string;
   bpmnType: string;
   eventDefinition?: PaletteElement['eventDefinition'];
+  taskDefinition?: PaletteElement['taskDefinition'];
   nodeType: BpmnNodeType;
   icon: string;
   defaultName?: string;
   hostRef?: string;
   gatewayMode?: PaletteElement['gatewayMode'];
+  inputs?: PaletteElement['inputs'];
+  outputs?: PaletteElement['outputs'];
+  actions?: PaletteElement['actions'];
   /** CSS color after inheritance: the element's own color, else the nearest folder color. */
   color: string;
 }
@@ -69,7 +73,7 @@ function resolveChildren(children: PaletteNode[], folderColor: string): Resolved
       resolved.push(resolveFolder(child, folderColor));
       continue;
     }
-    const converter = getConverterByBpmnType(child.bpmnType, child.eventDefinition);
+    const converter = getConverterByBpmnType(child.bpmnType, child.eventDefinition, child.taskDefinition);
     if (!converter) continue;
     resolved.push({
       kind: 'element',
@@ -77,11 +81,15 @@ function resolveChildren(children: PaletteNode[], folderColor: string): Resolved
       label: child.label,
       bpmnType: child.bpmnType,
       eventDefinition: child.eventDefinition,
+      ...(child.taskDefinition ? { taskDefinition: child.taskDefinition } : {}),
       nodeType: converter.nodeType,
       icon: child.icon,
       defaultName: child.defaultName,
       ...(child.hostRef ? { hostRef: child.hostRef } : {}),
       ...(child.gatewayMode ? { gatewayMode: child.gatewayMode } : {}),
+      ...(child.inputs ? { inputs: child.inputs } : {}),
+      ...(child.outputs ? { outputs: child.outputs } : {}),
+      ...(child.actions ? { actions: child.actions } : {}),
       color: child.color ? toCssColor(child.color) : folderColor,
     });
   }

@@ -1,4 +1,13 @@
-import { getNodeDescriptor, SUB_PROCESS_TITLE_HEIGHT, type BpmnNodeType, type Point, type Size } from '@/model';
+import {
+  allowsFlowType,
+  getNodeDescriptor,
+  renderedSize,
+  SUB_PROCESS_TITLE_HEIGHT,
+  type BpmnNodeType,
+  type Point,
+  type ResolvedValidationConfig,
+  type Size,
+} from '@/model';
 import type { ResolvedPaletteElement, ResolvedPaletteFolder, ResolvedPaletteNode } from '@/palette';
 
 /** Side of an element on which a new connected element is placed. */
@@ -20,11 +29,28 @@ export function canFollow(type: BpmnNodeType, insideFrame: boolean): boolean {
   return !(insideFrame && type === 'subProcess');
 }
 
+/**
+ * Types the menu offers after an element of `sourceType`. An event-based gateway offers only
+ * what its outgoing rule accepts, which by default is the catch events. Null offers every type.
+ */
+export function offeredAfter(
+  sourceType: BpmnNodeType | undefined,
+  config: ResolvedValidationConfig,
+): ((type: BpmnNodeType) => boolean) | null {
+  if (sourceType !== 'eventBasedGateway') return null;
+  const rules = config.types.eventBasedGateway.outgoing;
+  return (type) => allowsFlowType(rules, type);
+}
+
 /** The palette tree without elements that cannot follow, and without folders left empty. */
-export function connectableTree(categories: ResolvedPaletteFolder[], insideFrame: boolean): ResolvedPaletteFolder[] {
+export function connectableTree(
+  categories: ResolvedPaletteFolder[],
+  insideFrame: boolean,
+  offered: ((type: BpmnNodeType) => boolean) | null = null,
+): ResolvedPaletteFolder[] {
   const keep = (nodes: ResolvedPaletteNode[]): ResolvedPaletteNode[] =>
     nodes.flatMap((node): ResolvedPaletteNode[] => {
-      if (node.kind === 'element') return canFollow(node.nodeType, insideFrame) ? [node] : [];
+      if (node.kind === 'element') return canFollow(node.nodeType, insideFrame) && (!offered || offered(node.nodeType)) ? [node] : [];
       const children = keep(node.children);
       return children.length > 0 ? [{ ...node, children }] : [];
     });
@@ -60,26 +86,7 @@ function matchesElement(element: ResolvedPaletteElement, q: string): boolean {
   );
 }
 
-/** Approximate size of a node as drawn. The model's default sizes are often much smaller. */
-export function renderedSize(type: BpmnNodeType | undefined): Size {
-  switch (type) {
-    case 'startEvent':
-    case 'endEvent':
-      return { width: 120, height: 40 };
-    case 'timerEvent':
-    case 'scheduleEvent':
-    case 'messageEvent':
-      return { width: 160, height: 42 };
-    case 'exclusiveGateway':
-    case 'parallelGateway':
-    case 'inclusiveGateway':
-      return { width: 180, height: 56 };
-    case 'subProcess':
-      return { ...getNodeDescriptor(type).defaultSize };
-    default:
-      return { width: 240, height: 62 };
-  }
-}
+export { renderedSize };
 
 function overlaps(a: Box, b: Box): boolean {
   return (
