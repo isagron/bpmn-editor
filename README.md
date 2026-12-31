@@ -1029,3 +1029,7 @@ For example, to add a **User Task** (`bpmn:UserTask`):
    - Add an element to a palette: either in `src/palette/defaultPalette.json` (the built-in palette), or through the Add element dialog in the editor.
    - Add any element-specific fields in `PropertiesPanel.tsx`.
    - Elements that contain other elements (such as the inline sub-process) use `parentId` on the model node. Their positions are absolute in the model and relative to the frame in React Flow (`src/editor/modelAdapter.ts`).
+
+## License
+
+This project is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
